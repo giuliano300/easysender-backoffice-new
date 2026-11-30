@@ -18,4 +18,8 @@ export class CapUpdatesComponent implements OnInit, OnDestroy {
   save(): void { this.saving = true; this.error = ''; this.api.save(this.form.getRawValue() as any).subscribe({ next: () => { this.saving = false; this.form.markAsPristine(); this.message = 'Configurazione salvata.'; this.load(true); }, error: e => { this.saving = false; this.error = e?.error || 'Configurazione non valida.'; } }); }
   check(): void { this.api.checkNow().subscribe({ next: () => { this.message = 'Controllo richiesto: il servizio lo eseguirà entro un minuto.'; this.load(true); }, error: e => this.error = e?.error || 'Richiesta non riuscita.' }); }
   apply(): void { this.api.apply().subscribe({ next: () => { this.message = 'Applicazione richiesta: il servizio creerà prima una copia .backup dei file CAP.'; this.load(true); }, error: e => this.error = e?.error || 'Applicazione non riuscita.' }); }
+  rollback(id: number): void {
+    if (!window.confirm(`Ripristinare i file precedenti alla versione ${id}? Anche lo stato attuale verrà salvato come nuova versione.`)) return;
+    this.api.rollback(id).subscribe({ next: () => { this.message = 'Rollback richiesto: il servizio ripristinerà i file entro un minuto.'; this.load(true); }, error: e => this.error = e?.error || 'Rollback non riuscito.' });
+  }
 }

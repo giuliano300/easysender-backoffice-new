@@ -1,5 +1,5 @@
 import { Component, Inject } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { UtilsService } from '../../services/utils.service';
 import { Sends } from '../../interfaces/Sends';
 import { NgFor, NgIf } from '@angular/common';
@@ -7,6 +7,10 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { RecipientService } from '../../services/recipient.service';
 import { UpdateRecipient } from '../../interfaces/UpdateRecipient';
 import { ProductTypes } from '../../interfaces/enum';
+import { CapUpdatesService } from '../../services/cap-updates.service';
+import { EvaluateOperatorCapChange } from '../../interfaces/cap-updates';
+import { forkJoin } from 'rxjs';
+import { CapChangeConfirmDialogComponent } from '../cap-change-confirm/cap-change-confirm-dialog.component';
 
 @Component({
   selector: 'app-send-dialog',
@@ -65,7 +69,9 @@ export class SendUpdateDialogComponent {
     @Inject(MAT_DIALOG_DATA) public data: any,
     public utils: UtilsService,
     private fb: FormBuilder,
-    private recipientService: RecipientService
+    private recipientService: RecipientService,
+    private capUpdates: CapUpdatesService,
+    private dialog: MatDialog
   ) {}
 
   ngOnInit(): void {
@@ -187,7 +193,87 @@ export class SendUpdateDialogComponent {
         } : null
       };
 
-      // Qui chiami la tua API per salvare
+      this.evaluateCapChanges(raw, recipientUpdate);
+  }
+
+  private evaluateCapChanges(raw: any, recipientUpdate: UpdateRecipient): void {
+    const candidates: EvaluateOperatorCapChange[] = [
+      { municipality: raw.city, province: raw.province, oldCap: this.data?.zipCode, newCap: raw.zipCode, context: `Spedizione ${raw.id} - destinatario` },
+      { municipality: raw.citySender, province: raw.provinceSender, oldCap: this.data?.zipCodeSender, newCap: raw.zipCodeSender, context: `Spedizione ${raw.id} - mittente` },
+      { municipality: raw.citySenderAR, province: raw.provinceSenderAR, oldCap: this.data?.zipCodeSenderAR, newCap: raw.zipCodeSenderAR, context: `Spedizione ${raw.id} - mittente AR` }
+    ].filter(change => !!change.municipality && !!change.province && /^\d{5}$/.test(change.newCap || '') && change.oldCap !== change.newCap);
+
+    if (!candidates.length) {
+      this.saveRecipient(recipientUpdate);
+      return;
+    }
+
+    forkJoin(candidates.map(change => this.capUpdates.validateOperatorChange(change))).subscribe({
+      next: validations => {
+        const invalid = validations.find(result => !result.isValid);
+        if (invalid) {
+          this.capCheckFailed(invalid.error || 'Il CAP inserito non può essere utilizzato.');
+          return;
+        }
+        this.confirmCapCandidates(candidates, recipientUpdate);
+      },
+      error: () => this.capCheckFailed()
+    });
+  }
+
+  private confirmCapCandidates(candidates: EvaluateOperatorCapChange[], recipientUpdate: UpdateRecipient, index = 0, approved: EvaluateOperatorCapChange[] = []): void {
+    if (index >= candidates.length) {
+      this.processApprovedCapChanges(approved, recipientUpdate);
+      return;
+    }
+    const change = candidates[index];
+    this.dialog.open(CapChangeConfirmDialogComponent, {
+      width: '520px',
+      maxWidth: 'calc(100vw - 28px)',
+      disableClose: true,
+      panelClass: 'cap-change-confirm-dialog',
+      data: {
+        label: change.context?.includes('mittente AR') ? 'Mittente AR' : change.context?.includes('mittente') ? 'Mittente' : 'Destinatario',
+        municipality: change.municipality,
+        province: change.province,
+        oldCap: change.oldCap || '',
+        newCap: change.newCap
+      }
+    }).afterClosed().subscribe(result => {
+      if (result === true) approved.push(change);
+      this.confirmCapCandidates(candidates, recipientUpdate, index + 1, approved);
+    });
+  }
+
+  private processApprovedCapChanges(approvedCandidates: EvaluateOperatorCapChange[], recipientUpdate: UpdateRecipient): void {
+    if (!approvedCandidates.length) {
+      this.saveRecipient(recipientUpdate);
+      return;
+    }
+    forkJoin(approvedCandidates.map(change => this.capUpdates.evaluateOperatorChange(change))).subscribe({
+      next: results => {
+        const confirmations = results
+          .filter(proposal => proposal.requiresConfirmation && !!proposal.proposalId)
+          .map(proposal => this.capUpdates.confirmOperatorProposal(proposal.proposalId!, true));
+        if (!confirmations.length) {
+          this.saveRecipient(recipientUpdate);
+          return;
+        }
+        forkJoin(confirmations).subscribe({
+          complete: () => this.saveRecipient(recipientUpdate),
+          error: () => this.capCheckFailed()
+        });
+      },
+      error: () => this.capCheckFailed()
+    });
+  }
+
+  private capCheckFailed(message?: string): void {
+    this.saving = false;
+    this.saveError = message || 'Impossibile verificare la modifica CAP con il backend. La spedizione non è stata salvata: riprova quando il servizio è disponibile.';
+  }
+
+  private saveRecipient(recipientUpdate: UpdateRecipient): void {
       this.recipientService.UpdateAndResend(recipientUpdate).subscribe({
         next: (response) => {
           if (!response) {
@@ -243,6 +329,16 @@ export class SendUpdateDialogComponent {
 
   hasBulletin(): boolean {
     return this.data?.haveBulletins === true || !!this.data?.bulletin;
+  }
+
+  get visibleCapChanges(): { label: string; municipality: string; oldCap: string; newCap: string }[] {
+    if (!this.form) return [];
+    const value = this.form.getRawValue();
+    return [
+      { label: 'Destinatario', municipality: value.city, oldCap: this.data?.zipCode || '', newCap: value.zipCode || '' },
+      { label: 'Mittente', municipality: value.citySender, oldCap: this.data?.zipCodeSender || '', newCap: value.zipCodeSender || '' },
+      { label: 'Mittente AR', municipality: value.citySenderAR, oldCap: this.data?.zipCodeSenderAR || '', newCap: value.zipCodeSenderAR || '' }
+    ].filter(change => /^\d{5}$/.test(change.newCap) && change.oldCap !== change.newCap);
   }
 
   private base64ToUint8Array(base64: string): Uint8Array {

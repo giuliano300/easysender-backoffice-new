@@ -25,6 +25,18 @@
       </div>
     </section>
 
+    <aside class="cap-change-notice" *ngIf="visibleCapChanges.length" role="status" aria-live="polite">
+      <span class="cap-change-icon"><i class="ri-map-pin-line"></i></span>
+      <div>
+        <strong>Hai modificato un CAP</strong>
+        <p *ngFor="let change of visibleCapChanges">
+          {{ change.label }} · {{ change.municipality || 'Comune non indicato' }}:
+          <del>{{ change.oldCap || '—' }}</del> <i class="ri-arrow-right-line"></i> <b>{{ change.newCap }}</b>
+        </p>
+        <small>Quando salvi, il backend controllerà il cappario e ti chiederà conferma prima di proporre l’aggiornamento generale.</small>
+      </div>
+    </aside>
+
     <section class="form-section shipment-section">
       <div class="section-heading">
         <span class="section-icon"><i class="ri-truck-line"></i></span>
