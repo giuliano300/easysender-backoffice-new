@@ -135,6 +135,7 @@
     </section>
   </mat-dialog-content>
 
+  <p *ngIf="saveError" class="save-error" role="alert">{{ saveError }}</p>
   <mat-dialog-actions class="dialog-footer">
     <button type="button" class="cancel-button" (click)="onCancel()">Annulla</button>
     <button type="submit" class="save-button" [disabled]="form.invalid || saving" (click)="onSave()">

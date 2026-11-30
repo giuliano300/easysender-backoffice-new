@@ -24,7 +24,7 @@ export class StatusCheckDailyService {
   exportStale(): Observable<Blob> {
     return this.http.get(`${this.apiUrl}/stale/export`, { responseType: 'blob' });
   }
-  retry(id: number): Observable<{ message: string; queuedRecipients: number; excludedFinalRecipients: number; manualRunRequested: boolean; }> {
-    return this.http.post<{ message: string; queuedRecipients: number; excludedFinalRecipients: number; manualRunRequested: boolean; }>(`${this.apiUrl}/${id}/retry`, {});
+  retry(id: number): Observable<{ message: string; queuedRecipients: number; excludedRecipients: number; }> {
+    return this.http.post<{ message: string; queuedRecipients: number; excludedRecipients: number; }>(`${this.apiUrl}/${id}/retry`, {});
   }
 }

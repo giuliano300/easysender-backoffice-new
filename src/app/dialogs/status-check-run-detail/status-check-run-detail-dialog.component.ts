@@ -35,7 +35,7 @@ export class StatusCheckRunDetailDialogComponent implements OnInit {
   }
 
   get outcomeLabel(): string {
-    return this.run.outcome === 'completed' ? 'Completata' : this.run.outcome === 'no_outcomes' ? 'Nessun esito' : 'Non riuscita';
+    return this.run.outcome === 'completed' ? 'Completata' : this.run.outcome === 'no_outcomes' ? 'Nessun esito' : this.run.outcome === 'retry_pending' ? 'Reinvio in attesa' : this.run.outcome === 'retried' ? 'Rinviata' : 'Non riuscita';
   }
 
   get outcomeExplanation(): string | null {
@@ -65,11 +65,11 @@ export class StatusCheckRunDetailDialogComponent implements OnInit {
       next: result => {
         this.retrying = false;
         if (!result.queuedRecipients) {
-          this.retryError = `Nessuna spedizione disponibile per il controllo. Escluse ${result.excludedFinalRecipients} già in stato finale.`;
+          this.retryError = 'Nessuna spedizione disponibile per il controllo.';
           return;
         }
         this.retrySucceeded = true;
-        this.retryMessage = `${result.queuedRecipients} spedizioni abilitate a un nuovo controllo.${result.excludedFinalRecipients ? ` ${result.excludedFinalRecipients} già finali escluse.` : ''} ${result.manualRunRequested ? 'Richiesto un nuovo ciclo: verifica il risultato in un nuovo batch.' : 'Il ciclo manuale non è configurato: il controllo dipende dalla pianificazione.'} L’esito precedente resta nello storico.`;
+        this.retryMessage = `${result.queuedRecipients} spedizioni registrate per un nuovo controllo.${result.excludedRecipients ? ` ${result.excludedRecipients} non idonee escluse.` : ''} In attesa dell’automazione: il nuovo esito comparirà in un altro batch.`;
       },
       error: error => {
         this.retrying = false;

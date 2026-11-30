@@ -23,7 +23,7 @@ export interface StatusCheckDailyRun {
   duplicateCount: number;
   unmatchedCount: number;
   finalStateCount: number;
-  outcome: 'completed' | 'no_outcomes' | 'failed';
+  outcome: 'completed' | 'no_outcomes' | 'failed' | 'retry_pending' | 'retried';
   error?: string | null;
 }
 

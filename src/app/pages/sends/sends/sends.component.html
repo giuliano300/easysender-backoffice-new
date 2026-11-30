@@ -161,7 +161,8 @@
             <i class="ri-arrow-down-s-line filters-toggle-icon"></i>
         </summary>
         <div class="filter-body">
-        <form [formGroup]="form">
+          <p *ngIf="bulkActionError" class="bulk-action-error" role="alert">{{ bulkActionError }}</p>
+          <form [formGroup]="form">
             <div class="container">
                 <div class="row">
                     <div class="col-lg-4">
@@ -418,7 +419,7 @@
                                 matTooltipClass="mat-tooltip"
                                 matTooltipPosition="below"
                                 (click)="$event.stopPropagation(); UpdateItem(element)"
-                                [disabled]="isBackofficeActionLocked(element)">
+                                [disabled]="isEditLocked(element)">
                                     <i class="{{element.action.edit}}"></i>
                                 </button>
                             </div>

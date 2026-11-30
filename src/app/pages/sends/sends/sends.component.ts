@@ -91,6 +91,7 @@ export class SendsComponent {
   form: FormGroup;
 
   firstLoading: boolean = false;
+  bulkActionError = '';
 
   pageIndex = 0;
   pageSize = 20;
@@ -120,7 +121,7 @@ export class SendsComponent {
     {id: 1, name : "Presa in carico"},
     {id: 2, name : "In lavorazione"},
     {id: 9, name : "Accettato on line"},
-    {id: 11, name : "Documento validato"},
+    {id: 11, name : "Documento validato / In conversione finale"},
     {id: 5, name : "Errore submit"},
     {id: 6, name : "Errore validazione"},
     {id: 7, name : "Errore confirm"},
@@ -537,7 +538,7 @@ export class SendsComponent {
   }
   
   UpdateItem(item:Sends){
-      if (this.isBackofficeActionLocked(item)) {
+      if (this.isEditLocked(item)) {
         return;
       }
 
@@ -746,8 +747,17 @@ export class SendsComponent {
       : [CurrentState.presaInCarico, CurrentState.inlavorazione].includes(send.currentStateInt as CurrentState);
   }
 
+  isFinalConversionUnresolved(send: Sends): boolean {
+    return [ProductTypes.mol, ProductTypes.col4, ProductTypes.col1, ProductTypes.agolB, ProductTypes.agolM].includes(send.productType)
+      && (send.currentStateInt === CurrentState.documentoValidato || (send.stato || '').toLocaleLowerCase('it-IT').includes('conversione finale'));
+  }
+
+  isEditLocked(send: Sends): boolean { return this.isBackofficeActionLocked(send) || this.isFinalConversionUnresolved(send); }
+
   backofficeActionTooltip(send: Sends, action: string): string {
-    return this.isBackofficeActionLocked(send)
+    return (action === 'Modifica spedizione' && this.isFinalConversionUnresolved(send))
+      ? 'Conversione Poste non conclusa: controllare lo stato della richiesta prima di reinviare'
+      : this.isBackofficeActionLocked(send)
       ? 'Spedizione già presa in carico: azione non disponibile'
       : action;
   }
@@ -759,6 +769,7 @@ export class SendsComponent {
   assign(){
     const action = this.form.value.massiveAction;
     const selectedRows = this.selection.selected;
+    this.bulkActionError = '';
     if(action === null || action === undefined)
       return;
 
@@ -787,14 +798,22 @@ export class SendsComponent {
 
     //SALVA E SPEDISCI
     if(action === MassiveActions.SaveAndSend){
+      if (selectedRows.some(row => this.isFinalConversionUnresolved(row))) {
+        this.firstLoading = false;
+        this.bulkActionError = 'Una spedizione selezionata è in conversione finale: verifica la richiesta Poste prima di reinviare.';
+        return;
+      }
       let params = {
        ids: selectedRows.map((r: any) => r.id)
       };
       
       this.saveAndSend(params).subscribe({
-        next: () => {
-          this.onSubmit();
+        next: (success) => {
+          if (success) this.onSubmit();
+          else this.bulkActionError = 'Reinvio non eseguito. Verifica lo stato delle spedizioni selezionate.';
+          this.firstLoading = false;
         },
+        error: () => { this.bulkActionError = 'Impossibile eseguire il reinvio.'; this.firstLoading = false; },
         complete: () => {
           this.firstLoading = false;
         }

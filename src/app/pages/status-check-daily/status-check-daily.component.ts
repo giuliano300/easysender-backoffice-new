@@ -14,6 +14,8 @@ import { StatusCheckRunDetailDialogComponent } from '../../dialogs/status-check-
 import { RecipientService } from '../../services/recipient.service';
 import { HistoricRecipientStatusDialogComponent } from '../../dialogs/historic-recipient-status/historic-recipient-status-dialog.component';
 import { GetDettaglioDestinatario } from '../../interfaces/GetDettaglioDestinatario';
+import { SendsService } from '../../services/sends.service';
+import { SendDialogComponent } from '../../dialogs/send-dialog/send-dialog.component';
 
 @Component({
   standalone: true,
@@ -41,7 +43,10 @@ export class StatusCheckDailyComponent implements OnInit, OnDestroy {
   depositedLoaded = false;
   depositedError = '';
   depositedPanelOpen = true;
-  readonly depositedColumns = ['shipmentCode', 'recipientName', 'userName', 'trackingCode', 'latestOutcomeAt', 'shipmentDate', 'notification'];
+  readonly depositedColumns = ['shipmentCode', 'recipientName', 'userName', 'trackingCode', 'latestOutcomeAt', 'shipmentDate', 'notification', 'actions'];
+  depositedActionMessage = '';
+  depositedActionError = '';
+  depositedUpdatingId?: number;
   data?: StatusCheckDaily;
   staleData?: StatusRecognitionIssues;
   loading = true;
@@ -64,7 +69,8 @@ export class StatusCheckDailyComponent implements OnInit, OnDestroy {
   constructor(
     private readonly api: StatusCheckDailyService,
     private readonly dialog: MatDialog,
-    private readonly recipientService: RecipientService
+    private readonly recipientService: RecipientService,
+    private readonly sendsService: SendsService
   ) {}
   ngOnInit(): void {
     this.load();
@@ -123,6 +129,38 @@ export class StatusCheckDailyComponent implements OnInit, OnDestroy {
     if (target === this.depositedPage) return;
     this.depositedPage = target;
     this.loadDeposited();
+  }
+
+  openDepositedDetail(row: AgolCommunication): void {
+    this.depositedActionError = '';
+    this.sendsService.getSend(row.recipientId).subscribe({
+      next: data => this.dialog.open(SendDialogComponent, { data, width: '960px', maxWidth: '94vw', maxHeight: '92vh', panelClass: 'send-detail-dialog', autoFocus: false }),
+      error: () => { this.depositedActionError = 'Impossibile aprire il dettaglio della spedizione.'; }
+    });
+  }
+
+  canUpdateDeposited(row: AgolCommunication): boolean {
+    const sentAt = Date.parse(row.shipmentDate);
+    return Number.isFinite(sentAt) && sentAt >= Date.now() - 90 * 24 * 60 * 60 * 1000;
+  }
+
+  updateDeposited(row: AgolCommunication): void {
+    if (this.depositedUpdatingId || !this.canUpdateDeposited(row)) return;
+    this.depositedUpdatingId = row.recipientId;
+    this.depositedActionMessage = '';
+    this.depositedActionError = '';
+    this.recipientService.retryStatusByProduct(row.recipientId, 'AGOL').subscribe({
+      next: response => {
+        this.depositedUpdatingId = undefined;
+        if (response.state >= 400) {
+          this.depositedActionError = typeof response.message === 'string' ? response.message : 'Poste non ha accettato il controllo.';
+          return;
+        }
+        this.depositedActionMessage = typeof response.message === 'string' && response.message ? `Risposta Poste: ${response.message}` : 'Controllo Poste completato.';
+        this.load(true);
+      },
+      error: error => { this.depositedUpdatingId = undefined; this.depositedActionError = error?.error?.message || 'Impossibile verificare lo stato presso Poste.'; }
+    });
   }
 
   get communicationsTotalPages(): number { return Math.max(1, Math.ceil(this.communicationsTotal / this.communicationsPageSize)); }
@@ -262,7 +300,7 @@ export class StatusCheckDailyComponent implements OnInit, OnDestroy {
   }
 
   outcomeLabel(run: StatusCheckDailyRun): string {
-    return run.outcome === 'completed' ? 'Completata' : run.outcome === 'no_outcomes' ? 'Nessun esito' : 'Non riuscita';
+    return run.outcome === 'completed' ? 'Completata' : run.outcome === 'no_outcomes' ? 'Nessun esito' : run.outcome === 'retry_pending' ? 'Reinvio in attesa' : run.outcome === 'retried' ? 'Rinviata' : 'Non riuscita';
   }
 
   openRunDetail(run: StatusCheckDailyRun): void {

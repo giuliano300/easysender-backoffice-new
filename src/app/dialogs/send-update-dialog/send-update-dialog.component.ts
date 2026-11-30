@@ -21,6 +21,7 @@ export class SendUpdateDialogComponent {
   selectedFile: File | null = null;
 
   saving = false;
+  saveError = '';
 
   attachedFile?: string | null;
 
@@ -189,12 +190,18 @@ export class SendUpdateDialogComponent {
       // Qui chiami la tua API per salvare
       this.recipientService.UpdateAndResend(recipientUpdate).subscribe({
         next: (response) => {
+          if (!response) {
+            this.saving = false;
+            this.saveError = 'Modifica non eseguita. Verifica lo stato della spedizione prima di riprovare.';
+            return;
+          }
           console.log('Salvataggio riuscito:', response);
           this.dialogRef.close(true);
         },
         error: (error) => {
           console.error('Errore durante il salvataggio:', error);
           this.saving = false;
+          this.saveError = 'Impossibile salvare la spedizione. Riprova dopo aver verificato lo stato.';
         }
       });
   }
