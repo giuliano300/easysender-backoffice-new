@@ -1,0 +1,21 @@
+<section class="cap-dialog">
+  <button type="button" class="dialog-close" aria-label="Chiudi" (click)="cancel()"><i class="ri-close-line"></i></button>
+  <span class="dialog-icon"><i class="ri-map-pin-add-line"></i></span>
+  <span class="dialog-eyebrow">NUOVA BONIFICA</span>
+  <h1>Aggiungi un comune manualmente</h1>
+  <p class="dialog-intro">Usa questa funzione quando il comune non è presente nel file. La regola verrà inserita solo con il salvataggio finale del riepilogo.</p>
+
+  <form [formGroup]="form" (ngSubmit)="confirm()" class="manual-form">
+    <label>Vecchio nome presente nel CSV<input formControlName="sourceMunicipality" maxlength="100" placeholder="Trinità d'Agultu e Vignola" (blur)="suggestSanitizedMunicipality()"></label>
+    <label>Bonifica da salvare nel database<input formControlName="sanitizedMunicipality" maxlength="100" placeholder="Trinita' d'Agultu e Vignola"></label>
+    <div class="manual-form-row">
+      <label>CAP<input formControlName="sourceZipCode" maxlength="5" inputmode="numeric" placeholder="07038"></label>
+      <label>Provincia<input formControlName="province" maxlength="2" class="province-input" placeholder="OT"></label>
+    </div>
+    <p class="form-error" *ngIf="form.touched && form.invalid">Compila tutti i campi con un CAP di 5 cifre e una provincia di 2 lettere.</p>
+    <mat-dialog-actions class="dialog-actions">
+      <button type="button" class="shipment-only" (click)="cancel()">Annulla</button>
+      <button type="submit" class="update-cap"><i class="ri-add-circle-line"></i>Aggiungi al riepilogo</button>
+    </mat-dialog-actions>
+  </form>
+</section>

@@ -4,6 +4,11 @@ import { Observable } from 'rxjs';
 import { API_URL } from '../../main';
 import {
   EvaluateMunicipalitySanitization,
+  ApplyMunicipalitySanitizationCsvItem,
+  ApplyMunicipalitySanitizationCsvResult,
+  MunicipalitySanitizationCsvPreview,
+  MunicipalityReviewStatus,
+  MunicipalitySanitizationReviewPage,
   MunicipalitySanitizationEvaluation,
   MunicipalitySanitizationRule,
   MunicipalitySanitizationStatus
@@ -19,6 +24,18 @@ export class MunicipalitySanitizationsService {
   }
   apply(value: EvaluateMunicipalitySanitization): Observable<MunicipalitySanitizationRule> {
     return this.http.post<MunicipalitySanitizationRule>(`${this.url}/apply`, value);
+  }
+  previewCsv(): Observable<MunicipalitySanitizationCsvPreview> {
+    return this.http.post<MunicipalitySanitizationCsvPreview>(`${this.url}/csv/preview`, {});
+  }
+  applyCsv(fileName: string, items: ApplyMunicipalitySanitizationCsvItem[]): Observable<ApplyMunicipalitySanitizationCsvResult> {
+    return this.http.post<ApplyMunicipalitySanitizationCsvResult>(`${this.url}/csv/apply`, { fileName, items });
+  }
+  getReviews(status: MunicipalityReviewStatus, page: number, pageSize = 20): Observable<MunicipalitySanitizationReviewPage> {
+    return this.http.get<MunicipalitySanitizationReviewPage>(`${this.url}/reviews`, { params: { status, page, pageSize } });
+  }
+  evaluateReview(id: number, status: 'correct' | 'incorrect', note?: string | null): Observable<void> {
+    return this.http.post<void>(`${this.url}/reviews/${id}/evaluate`, { status, note });
   }
   rollback(id: number): Observable<void> { return this.http.post<void>(`${this.url}/versions/${id}/rollback`, {}); }
 }

@@ -1,0 +1,20 @@
+<section class="review-dialog">
+  <button type="button" class="dialog-close" aria-label="Chiudi" (click)="cancel()"><i class="ri-close-line"></i></button>
+  <span class="dialog-icon"><i class="ri-shield-check-line"></i></span>
+  <span class="dialog-eyebrow">CONTROLLO BONIFICA</span>
+  <h1>Valuta la correzione automatica</h1>
+  <p class="dialog-intro">Spedizione {{ data.shipmentCode || '#' + data.recipientId }} · {{ data.recipientName || 'Destinatario' }}</p>
+  <div class="comparison-card">
+    <div><small>Valore ricevuto</small><strong>{{ data.originalMunicipality }}</strong></div>
+    <i class="ri-arrow-right-line"></i>
+    <div><small>Valore salvato</small><strong>{{ data.sanitizedMunicipality }}</strong></div>
+  </div>
+  <span class="address-note">{{ data.zipCode }} {{ data.province }}</span>
+  <label class="note-field">Nota di controllo<textarea [(ngModel)]="note" maxlength="1000" rows="4" placeholder="Obbligatoria se la correzione è errata"></textarea></label>
+  <p class="form-error" *ngIf="error">{{ error }}</p>
+  <mat-dialog-actions class="dialog-actions">
+    <button type="button" class="cancel-button" (click)="cancel()">Annulla</button>
+    <button type="button" class="incorrect-button" (click)="evaluate('incorrect')"><i class="ri-close-circle-line"></i>Errata</button>
+    <button type="button" class="correct-button" (click)="evaluate('correct')"><i class="ri-checkbox-circle-line"></i>Corretta</button>
+  </mat-dialog-actions>
+</section>
