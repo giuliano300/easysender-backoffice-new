@@ -11,6 +11,9 @@ import { CapUpdatesService } from '../../services/cap-updates.service';
 import { EvaluateOperatorCapChange } from '../../interfaces/cap-updates';
 import { forkJoin } from 'rxjs';
 import { CapChangeConfirmDialogComponent } from '../cap-change-confirm/cap-change-confirm-dialog.component';
+import { MunicipalitySanitizationsService } from '../../services/municipality-sanitizations.service';
+import { EvaluateMunicipalitySanitization } from '../../interfaces/municipality-sanitizations';
+import { MunicipalityChangeConfirmDialogComponent } from '../municipality-change-confirm/municipality-change-confirm-dialog.component';
 
 @Component({
   selector: 'app-send-dialog',
@@ -71,6 +74,7 @@ export class SendUpdateDialogComponent {
     private fb: FormBuilder,
     private recipientService: RecipientService,
     private capUpdates: CapUpdatesService,
+    private municipalitySanitizations: MunicipalitySanitizationsService,
     private dialog: MatDialog
   ) {}
 
@@ -193,7 +197,86 @@ export class SendUpdateDialogComponent {
         } : null
       };
 
+      this.evaluateMunicipalityChanges(raw, recipientUpdate);
+  }
+
+  private evaluateMunicipalityChanges(raw: any, recipientUpdate: UpdateRecipient): void {
+    const candidates: EvaluateMunicipalitySanitization[] = [
+      { sourceMunicipality: this.data?.city, sanitizedMunicipality: raw.city, province: raw.province, sourceZipCode: this.data?.zipCode, zipCode: raw.zipCode, context: `Spedizione ${raw.id} - destinatario` },
+      { sourceMunicipality: this.data?.citySender, sanitizedMunicipality: raw.citySender, province: raw.provinceSender, sourceZipCode: this.data?.zipCodeSender, zipCode: raw.zipCodeSender, context: `Spedizione ${raw.id} - mittente` },
+      { sourceMunicipality: this.data?.citySenderAR, sanitizedMunicipality: raw.citySenderAR, province: raw.provinceSenderAR, sourceZipCode: this.data?.zipCodeSenderAR, zipCode: raw.zipCodeSenderAR, context: `Spedizione ${raw.id} - mittente AR` }
+    ].filter(change => !!change.sourceMunicipality && !!change.sanitizedMunicipality && !!change.province
+      && /^\d{5}$/.test(change.sourceZipCode || '') && /^\d{5}$/.test(change.zipCode || '')
+      && this.normalizeMunicipality(change.sourceMunicipality) !== this.normalizeMunicipality(change.sanitizedMunicipality));
+
+    if (!candidates.length) {
       this.evaluateCapChanges(raw, recipientUpdate);
+      return;
+    }
+
+    forkJoin(candidates.map(change => this.municipalitySanitizations.evaluate(change))).subscribe({
+      next: evaluations => {
+        const pending = candidates.filter((_, index) => evaluations[index].requiresConfirmation);
+        this.confirmMunicipalityCandidates(pending, raw, recipientUpdate);
+      },
+      error: () => this.municipalityCheckFailed()
+    });
+  }
+
+  private confirmMunicipalityCandidates(
+    candidates: EvaluateMunicipalitySanitization[],
+    raw: any,
+    recipientUpdate: UpdateRecipient,
+    index = 0,
+    approved: EvaluateMunicipalitySanitization[] = []
+  ): void {
+    if (index >= candidates.length) {
+      this.processApprovedMunicipalityChanges(approved, raw, recipientUpdate);
+      return;
+    }
+
+    const change = candidates[index];
+    this.dialog.open(MunicipalityChangeConfirmDialogComponent, {
+      width: '520px',
+      maxWidth: 'calc(100vw - 28px)',
+      disableClose: true,
+      panelClass: 'cap-change-confirm-dialog',
+      data: {
+        label: change.context?.includes('mittente AR') ? 'Mittente AR' : change.context?.includes('mittente') ? 'Mittente' : 'Destinatario',
+        sourceMunicipality: change.sourceMunicipality,
+        sanitizedMunicipality: change.sanitizedMunicipality,
+        province: change.province,
+        zipCode: change.zipCode
+      }
+    }).afterClosed().subscribe(result => {
+      if (result === true) approved.push(change);
+      this.confirmMunicipalityCandidates(candidates, raw, recipientUpdate, index + 1, approved);
+    });
+  }
+
+  private processApprovedMunicipalityChanges(
+    approved: EvaluateMunicipalitySanitization[],
+    raw: any,
+    recipientUpdate: UpdateRecipient
+  ): void {
+    if (!approved.length) {
+      this.evaluateCapChanges(raw, recipientUpdate);
+      return;
+    }
+
+    forkJoin(approved.map(change => this.municipalitySanitizations.apply(change))).subscribe({
+      complete: () => this.evaluateCapChanges(raw, recipientUpdate),
+      error: () => this.municipalityCheckFailed()
+    });
+  }
+
+  private municipalityCheckFailed(): void {
+    this.saving = false;
+    this.saveError = 'Impossibile verificare la bonifica del comune con il backend. La spedizione non è stata salvata.';
+  }
+
+  private normalizeMunicipality(value: string): string {
+    return (value || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('it-IT');
   }
 
   private evaluateCapChanges(raw: any, recipientUpdate: UpdateRecipient): void {
