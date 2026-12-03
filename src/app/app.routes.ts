@@ -18,6 +18,7 @@ import { DisasterRecoveryComponent } from './pages/disaster-recovery/disaster-re
 import { CapUpdatesComponent } from './pages/cap-updates/cap-updates.component';
 import { StatusCheckDailyComponent } from './pages/status-check-daily/status-check-daily.component';
 import { PosteConsoleComponent } from './pages/poste-console/poste-console.component';
+import { PosteErrorsComponent } from './pages/poste-errors/poste-errors.component';
 
 export const routes: Routes = [
     { path: '', redirectTo : '/dashboard', pathMatch: 'full' },
@@ -71,6 +72,11 @@ export const routes: Routes = [
     {
         path: 'diagnostica-poste',
         component: PosteConsoleComponent,
+        canActivate: [AuthGuard]
+    },
+    {
+        path: 'errori-poste',
+        component: PosteErrorsComponent,
         canActivate: [AuthGuard]
     },
     {

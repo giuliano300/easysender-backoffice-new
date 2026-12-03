@@ -1,0 +1,50 @@
+<section class="page-head-card errors-head"><div><span class="eyebrow">RECOVERY POSTE</span><h1>Errori e piani di recupero</h1><p>Classifica una volta gli errori e applica automaticamente lo stesso piano alle ricorrenze successive.</p></div><div class="head-count"><strong>{{ unclassified.length }}</strong><span>da classificare</span></div></section>
+
+<p class="notice success" *ngIf="message">{{ message }}</p><p class="notice error" *ngIf="error">{{ error }}</p>
+
+<section class="recovery-grid">
+  <article class="panel"><header><div><span class="eyebrow">INBOX</span><h2>Errori non classificati</h2></div><span class="count">{{ unclassified.length }}</span></header>
+    <div class="empty" *ngIf="!unclassified.length">Nessun nuovo errore da classificare.</div>
+    <div class="error-row" *ngFor="let row of unclassified" [class.selected]="selectedOccurrence?.id === row.id">
+      <button class="error-row-main" type="button" (click)="classify(row)">
+        <span><b>{{ row.product }}</b> · {{ row.function }}</span><small>ID {{ row.recipientId }} · {{ row.occurredAt | date:'dd/MM HH:mm:ss' }}</small><p>{{ row.errorMessage }}</p>
+      </button>
+      <button class="exclude-button" type="button" title="Escludi: è un errore cliente" aria-label="Escludi come errore cliente" [disabled]="excludingIds.has(row.id)" (click)="excludeUnclassified(row, $event)"><span class="exclude-icon" aria-hidden="true">×</span><span class="exclude-label">{{ excludingIds.has(row.id) ? 'Esclusione…' : 'Escludi' }}</span></button>
+    </div>
+  </article>
+
+  <article class="panel rule-editor"><header><div><span class="eyebrow">REGOLA</span><h2>{{ selectedOccurrence ? 'Classifica errore' : (editingRuleId ? 'Modifica regola' : 'Nuova regola') }}</h2></div><button type="button" class="link-button" (click)="reset()">Pulisci</button></header>
+    <div class="form-grid">
+      <label class="wide"><span>Nome regola</span><input [(ngModel)]="form.name"></label>
+      <label><span>Prodotto</span><select [(ngModel)]="form.product"><option *ngFor="let value of products" [value]="value">{{ value === '*' ? 'Tutti' : value }}</option></select></label>
+      <label><span>Funzione</span><select [(ngModel)]="form.function"><option *ngFor="let value of functions" [value]="value">{{ value === '*' ? 'Tutte' : value }}</option></select></label>
+      <label><span>Confronto</span><select [(ngModel)]="form.matchMode"><option value="exact">Testo esatto</option><option value="contains">Contiene</option></select></label>
+      <label><span>Codice Poste</span><input [(ngModel)]="form.errorCode" placeholder="facoltativo"></label>
+      <label class="wide"><span>Errore da riconoscere</span><textarea rows="3" [(ngModel)]="form.errorPattern"></textarea></label>
+      <label><span>Classificazione</span><select [(ngModel)]="form.classification"><option value="temporary">Temporaneo</option><option value="final">Definitivo Poste</option><option value="customer">Errore cliente</option></select></label>
+      <label><span>Azione</span><select [(ngModel)]="form.recoveryAction"><option value="retry_same_step">Riprova lo stesso step</option><option value="restart_from_step">Riparti da uno step</option><option value="restart_workflow">Riavvia processo</option><option value="final_error">Errore finale</option></select></label>
+      <label *ngIf="form.recoveryAction === 'restart_from_step' || form.recoveryAction === 'restart_workflow'"><span>Riparti da</span><select [(ngModel)]="form.restartFunction"><option [ngValue]="null">Seleziona</option><option *ngFor="let value of functions.slice(1)" [value]="value">{{ value }}</option></select></label>
+      <label><span>Tentativi massimi</span><input type="number" min="1" max="10" [(ngModel)]="form.maxAttempts"></label>
+      <label><span>Attesa (secondi)</span><input type="number" min="0" max="86400" [(ngModel)]="form.delaySeconds"></label>
+    </div>
+    <label class="check"><input type="checkbox" [(ngModel)]="form.requiresVerification"><span>Verifica sempre l’esito Poste prima del recupero</span></label>
+    <label class="check"><input type="checkbox" [(ngModel)]="form.allowsRiskyReplay"><span>Autorizza il replay degli step rischiosi dopo verifica</span></label>
+    <label class="check"><input type="checkbox" [(ngModel)]="form.isActive"><span>Regola attiva</span></label>
+    <p class="safety"><i class="ri-shield-check-line"></i>Conferma ROL/LOL e Invio COL/AGOL/MOL/VOL richiedono comunque la verifica, anche se la casella non è selezionata.</p>
+    <footer><button type="button" class="primary" [disabled]="saving || !form.name || !form.errorPattern" (click)="save()">{{ saving ? 'Salvataggio…' : (selectedOccurrence ? 'Salva e applica' : 'Salva regola') }}</button></footer>
+  </article>
+</section>
+
+<section class="panel verification"><header><div><span class="eyebrow">SICUREZZA</span><h2>Verifiche obbligatorie</h2></div><span class="count warning">{{ verificationJobs.length }}</span></header>
+  <div class="empty" *ngIf="!verificationJobs.length">Nessuna operazione rischiosa in attesa di verifica.</div>
+  <article class="verify-row" *ngFor="let job of verificationJobs"><div><b>{{ job.product }} · {{ job.failedFunction }}</b><span>ID {{ job.recipientId }} · tentativo {{ job.attemptNumber }}/{{ job.maxAttempts }}</span><small>Ripartenza: {{ job.restartFunction }}</small></div><input [(ngModel)]="verificationNotes[job.id]" placeholder="Nota della verifica"><div class="verify-actions"><button (click)="verify(job, 'executed')">Già eseguita</button><button (click)="verify(job, 'not_executed')">Non eseguita</button><button class="danger" (click)="verify(job, 'replay_authorized')">Verificata: autorizza replay</button><button (click)="verify(job, 'unknown')">Esito incerto</button></div></article>
+</section>
+
+<section class="panel"><header><div><span class="eyebrow">STORICO</span><h2>Classificazioni recenti</h2></div><span class="count">{{ recentClassified.length }}</span></header>
+  <div class="empty" *ngIf="!recentClassified.length">Nessuna classificazione recente.</div>
+  <article class="verify-row" *ngFor="let row of recentClassified"><div><b>{{ row.product }} · {{ row.function }}</b><span>ID {{ row.recipientId }} · {{ row.occurredAt | date:'dd/MM HH:mm:ss' }}</span><small>{{ row.errorMessage }}</small></div><span class="badge" [class.off]="row.status === 'customer_error'">{{ statusLabel(row.status) }}</span><div class="verify-actions"><button *ngIf="row.status !== 'customer_error'" class="danger" type="button" (click)="markCustomerError(row)">È un errore cliente</button></div></article>
+</section>
+
+<section class="panel"><header><div><span class="eyebrow">CATALOGO</span><h2>Regole attive</h2></div><span class="count">{{ data?.rules?.length || 0 }}</span></header>
+  <div class="rule-table"><article *ngFor="let rule of data?.rules"><div><b>{{ rule.name }}</b><span>{{ rule.product || 'Tutti' }} · {{ rule.function || 'Tutte' }}</span></div><code>{{ rule.errorPattern }}</code><span>{{ rule.recoveryAction }}<br>{{ rule.maxAttempts }} tentativi</span><span class="badge" [class.off]="!rule.isActive">{{ rule.isActive ? 'Attiva' : 'Disattiva' }}</span><button type="button" class="link-button" (click)="edit(rule)">Modifica</button></article></div>
+</section>
