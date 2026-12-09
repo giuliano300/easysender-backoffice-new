@@ -19,6 +19,7 @@ import { CapUpdatesComponent } from './pages/cap-updates/cap-updates.component';
 import { StatusCheckDailyComponent } from './pages/status-check-daily/status-check-daily.component';
 import { PosteConsoleComponent } from './pages/poste-console/poste-console.component';
 import { PosteErrorsComponent } from './pages/poste-errors/poste-errors.component';
+import { Star7UtilityComponent } from './pages/utility/star7-utility.component';
 
 export const routes: Routes = [
     { path: '', redirectTo : '/dashboard', pathMatch: 'full' },
@@ -77,6 +78,11 @@ export const routes: Routes = [
     {
         path: 'errori-poste',
         component: PosteErrorsComponent,
+        canActivate: [AuthGuard]
+    },
+    {
+        path: 'utility/star7',
+        component: Star7UtilityComponent,
         canActivate: [AuthGuard]
     },
     {

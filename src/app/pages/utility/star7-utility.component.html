@@ -1,0 +1,117 @@
+<div class="main-content star7-page">
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a routerLink="/dashboard">Dashboard</a></li>
+      <li class="breadcrumb-item">Utility</li>
+      <li class="breadcrumb-item active" aria-current="page">Export Star7</li>
+    </ol>
+  </nav>
+
+  <section class="star7-hero">
+    <div class="hero-copy">
+      <span class="eyebrow"><i class="ri-magic-line"></i> UTILITY OPERATIVA</span>
+      <h1>Export Star7</h1>
+      <p>Aggiorna gli esiti Poste e genera il tracciato CSV per Star7, includendo utenza 1110, figli, fratelli e account collegati.</p>
+      <div class="hero-badges">
+        <span><i class="ri-shield-check-line"></i> Accesso Backoffice protetto</span>
+        <span><i class="ri-group-line"></i> Gruppo utenti completo</span>
+      </div>
+    </div>
+    <div class="star7-mark" aria-hidden="true">
+      <i class="ri-file-excel-2-line"></i>
+      <strong>7</strong>
+    </div>
+  </section>
+
+  <div class="star7-workspace">
+    <mat-card class="star7-card setup-card">
+      <mat-card-content>
+        <div class="section-heading">
+          <span class="section-icon"><i class="ri-calendar-check-line"></i></span>
+          <div><small>INTERVALLO</small><h2>Scegli il periodo</h2><p>Le date comprendono l’intera giornata finale.</p></div>
+        </div>
+
+        <div class="date-grid">
+          <mat-form-field appearance="outline" class="star7-date-field">
+            <mat-label>Data iniziale</mat-label>
+            <input matInput [matDatepicker]="startPicker" [(ngModel)]="startDate" [disabled]="running || starting">
+            <mat-datepicker-toggle matIconSuffix [for]="startPicker"></mat-datepicker-toggle>
+            <mat-datepicker #startPicker></mat-datepicker>
+          </mat-form-field>
+          <span class="date-arrow"><i class="ri-arrow-right-line"></i></span>
+          <mat-form-field appearance="outline" class="star7-date-field">
+            <mat-label>Data finale</mat-label>
+            <input matInput [matDatepicker]="endPicker" [(ngModel)]="endDate" [disabled]="running || starting">
+            <mat-datepicker-toggle matIconSuffix [for]="endPicker"></mat-datepicker-toggle>
+            <mat-datepicker #endPicker></mat-datepicker>
+          </mat-form-field>
+        </div>
+
+        <div class="batch-control">
+          <span class="batch-control-icon"><i class="ri-stack-line"></i></span>
+          <label for="star7-batch-size"><strong>Spedizioni per blocco</strong><small>Ogni blocco viene inviato a Poste in chiamate automatiche da massimo 6 richieste.</small></label>
+          <input id="star7-batch-size" type="number" min="1" max="50" step="1" [(ngModel)]="batchSize" [disabled]="running || starting">
+        </div>
+
+        <div *ngIf="error" class="star7-alert error"><i class="ri-error-warning-line"></i><span>{{ error }}</span></div>
+
+        <div class="primary-actions">
+          <button mat-flat-button type="button" class="generate-button" (click)="generate()" [disabled]="starting || running">
+            <i [class]="starting ? 'ri-loader-4-line spin' : 'ri-file-excel-2-line'"></i>
+            {{ starting ? 'Avvio in corso…' : 'Genera CSV' }}
+          </button>
+          <button *ngIf="running" mat-stroked-button type="button" class="cancel-button" (click)="cancel()" [disabled]="cancelling">
+            <i class="ri-stop-circle-line"></i>{{ cancelling ? 'Annullamento…' : 'Annulla' }}
+          </button>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card class="star7-card progress-card" [class.is-active]="running" [class.is-complete]="job?.state === 'completed'">
+      <mat-card-content>
+        <div class="progress-top">
+          <div class="section-heading compact">
+            <span class="section-icon"><i class="ri-pulse-line"></i></span>
+            <div><small>AVANZAMENTO</small><h2>{{ job ? 'Elaborazione Star7' : 'Pronto per iniziare' }}</h2></div>
+          </div>
+          <span class="state-pill" [class.running]="running" [class.success]="job?.state === 'completed'" [class.failed]="job?.state === 'failed'">
+            {{ !job ? 'IN ATTESA' : running ? 'IN CORSO' : job.state === 'completed' ? 'COMPLETATO' : job.state === 'cancelled' ? 'ANNULLATO' : 'ERRORE' }}
+          </span>
+        </div>
+
+        <div class="progress-visual">
+          <div class="progress-ring" [style.--value]="progress">
+            <strong>{{ progressLabel }}</strong><span>completato</span>
+          </div>
+          <div class="progress-details">
+            <p>{{ job?.message || 'Seleziona le date e avvia la generazione.' }}</p>
+            <div class="metric-row">
+              <article><span>Spedizioni</span><strong>{{ job?.total ?? '—' }}</strong></article>
+              <article><span>Elaborate</span><strong>{{ job?.completed ?? '—' }}</strong></article>
+              <article [class.has-errors]="(job?.errors ?? 0) > 0"><span>Errori</span><strong>{{ job?.errors ?? '—' }}</strong></article>
+            </div>
+          </div>
+        </div>
+        <mat-progress-bar *ngIf="running" mode="determinate" [value]="progress"></mat-progress-bar>
+
+        <div *ngIf="job?.state === 'completed'" class="download-panel">
+          <span><i class="ri-checkbox-circle-fill"></i><span><strong>CSV pronto</strong><small>{{ job?.fileName }}</small></span></span>
+          <button mat-flat-button type="button" (click)="download()" [disabled]="downloading"><i class="ri-download-2-line"></i>{{ downloading ? 'Download…' : 'Scarica di nuovo' }}</button>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <mat-card class="star7-card log-card">
+    <mat-card-content>
+      <div class="log-heading">
+        <div class="section-heading compact"><span class="section-icon"><i class="ri-terminal-box-line"></i></span><div><small>DETTAGLIO</small><h2>Registro attività</h2></div></div>
+        <span>{{ job?.log?.length ?? 0 }} eventi</span>
+      </div>
+      <div class="log-console" aria-live="polite">
+        <div *ngIf="!job?.log?.length" class="log-empty"><i class="ri-command-line"></i><span>Il registro comparirà qui durante l’elaborazione.</span></div>
+        <div *ngFor="let line of job?.log" class="log-line" [class.error]="line.includes('ERRORE')"><span class="log-dot"></span><code>{{ line }}</code></div>
+      </div>
+    </mat-card-content>
+  </mat-card>
+</div>
