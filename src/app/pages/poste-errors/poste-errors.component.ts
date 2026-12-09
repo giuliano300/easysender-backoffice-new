@@ -12,6 +12,11 @@ export class PosteErrorsComponent implements OnInit, OnDestroy {
   data?: PosteErrorRecoveryDashboard; loading = true; saving = false; error = ''; message = '';
   selectedOccurrence?: PosteErrorOccurrence; editingRuleId?: number; verificationNotes: Record<string, string> = {};
   readonly excludingIds = new Set<number>();
+  activeView: 'unclassified' | 'active' | 'final' | 'history' = 'unclassified';
+  showAdvanced = false;
+  showRules = false;
+  readonly historyPageSize = 10;
+  historyPage = 1;
   readonly products = ['*', 'ROL', 'LOL', 'MOL', 'COL', 'AGOL', 'VOL', 'TOL'];
   readonly functions = ['*', 'invio', 'valorizza', 'conferma', 'recupera-stato', 'recupera-servizio', 'recupera-documento-finale'];
   form: SavePosteErrorRule = this.emptyRule(); private timer?: ReturnType<typeof setInterval>;
@@ -19,19 +24,44 @@ export class PosteErrorsComponent implements OnInit, OnDestroy {
   constructor(private readonly recovery: PosteErrorRecoveryService) {}
   ngOnInit(): void { this.load(); this.timer = setInterval(() => this.load(true), 10000); }
   ngOnDestroy(): void { if (this.timer) clearInterval(this.timer); }
-  get unclassified(): PosteErrorOccurrence[] { return this.data?.occurrences.filter(x => x.status === 'unclassified') ?? []; }
-  get recentClassified(): PosteErrorOccurrence[] { return this.data?.occurrences.filter(x => x.status !== 'unclassified').slice(0, 50) ?? []; }
+  get unclassified(): PosteErrorOccurrence[] {
+    return this.data?.occurrences.filter(x => x.status === 'unclassified' && !this.isFinalError(x)) ?? [];
+  }
+  get activeJobs(): PosteRecoveryJob[] {
+    return this.data?.jobs.filter(x => ['pending', 'dispatched', 'verification_required', 'manual_review'].includes(x.status)) ?? [];
+  }
+  get finalErrors(): PosteErrorOccurrence[] {
+    return this.data?.occurrences.filter(x => this.isFinalError(x) && !['customer_error', 'cancelled', 'recovered', 'completed'].includes(x.status)) ?? [];
+  }
+  get recentClassified(): PosteErrorOccurrence[] {
+    return this.data?.occurrences.filter(x =>
+      !['unclassified', 'pending', 'dispatched', 'verification_required', 'manual_review', 'final_error', 'failed'].includes(x.status) &&
+      !this.isFinalConversionAfterRetry(x)
+    ).slice(0, 50) ?? [];
+  }
+  get pagedRecentClassified(): PosteErrorOccurrence[] {
+    const start = (this.historyPage - 1) * this.historyPageSize;
+    return this.recentClassified.slice(start, start + this.historyPageSize);
+  }
+  get historyPageCount(): number { return Math.max(1, Math.ceil(this.recentClassified.length / this.historyPageSize)); }
+  get historyPages(): number[] { return Array.from({ length: this.historyPageCount }, (_, index) => index + 1); }
+  get historyRangeStart(): number { return this.recentClassified.length ? (this.historyPage - 1) * this.historyPageSize + 1 : 0; }
+  get historyRangeEnd(): number { return Math.min(this.historyPage * this.historyPageSize, this.recentClassified.length); }
   get verificationJobs(): PosteRecoveryJob[] { return this.data?.jobs.filter(x => x.status === 'verification_required') ?? []; }
 
   load(silent = false): void {
     if (!silent) this.loading = true;
     this.recovery.dashboard().subscribe({
-      next: value => { this.data = value; this.loading = false; },
+      next: value => {
+        this.data = value; this.loading = false;
+        if (this.historyPage > this.historyPageCount) this.historyPage = this.historyPageCount;
+      },
       error: () => { this.loading = false; this.error = 'Impossibile leggere le regole. Verificare che lo script SQL del 03/12/2026 sia installato.'; }
     });
   }
   classify(row: PosteErrorOccurrence): void {
     this.selectedOccurrence = row; this.editingRuleId = undefined; this.message = ''; this.error = '';
+    this.showAdvanced = false;
     this.form = { ...this.emptyRule(), name: `${row.product} · ${row.function} · ${row.errorMessage.slice(0, 60)}`,
       product: row.product, function: row.function, errorCode: row.errorCode ?? null, errorPattern: row.errorMessage };
   }
@@ -50,6 +80,7 @@ export class PosteErrorsComponent implements OnInit, OnDestroy {
   }
   edit(rule: PosteErrorRule): void {
     this.selectedOccurrence = undefined; this.editingRuleId = rule.id; this.message = ''; this.error = '';
+    this.showRules = true; this.showAdvanced = true;
     this.form = { name: rule.name, product: rule.product || '*', function: rule.function || '*', errorCode: rule.errorCode,
       errorPattern: rule.errorPattern, matchMode: rule.matchMode, classification: rule.classification,
       recoveryAction: rule.recoveryAction, restartFunction: rule.restartFunction, maxAttempts: rule.maxAttempts,
@@ -88,7 +119,27 @@ export class PosteErrorsComponent implements OnInit, OnDestroy {
       }
     });
   }
-  reset(): void { this.selectedOccurrence = undefined; this.editingRuleId = undefined; this.form = this.emptyRule(); }
+  goToHistoryPage(page: number): void {
+    this.historyPage = Math.min(Math.max(page, 1), this.historyPageCount);
+  }
+  historyStatusClass(status: string): string {
+    if (status === 'customer_error' || status === 'cancelled') return 'is-neutral';
+    if (status === 'recovered' || status === 'completed') return 'is-success';
+    if (status === 'verification_required' || status === 'manual_review' || status === 'pending') return 'is-warning';
+    if (status === 'final_error' || status === 'failed') return 'is-danger';
+    return 'is-info';
+  }
+  selectView(view: 'unclassified' | 'active' | 'final' | 'history'): void {
+    this.activeView = view;
+    if (view !== 'unclassified') this.reset();
+  }
+  isFinalError(row: PosteErrorOccurrence): boolean {
+    return ['final_error', 'failed'].includes(row.status) || this.isFinalConversionAfterRetry(row);
+  }
+  isFinalConversionAfterRetry(row: PosteErrorOccurrence): boolean {
+    return row.errorMessage.toLocaleLowerCase().includes('errore conversione finale poste dopo reinvio automatico');
+  }
+  reset(): void { this.selectedOccurrence = undefined; this.editingRuleId = undefined; this.showAdvanced = false; this.form = this.emptyRule(); }
   statusLabel(value: string): string { return ({ unclassified: 'Da classificare', customer_error: 'Errore cliente', verification_required: 'Verifica obbligatoria', pending: 'In attesa', recovery_running: 'In recupero', recovered: 'Recuperato', final_error: 'Errore finale', manual_review: 'Controllo manuale', completed: 'Completato', cancelled: 'Annullato', failed: 'Fallito', dispatched: 'Inviato' } as Record<string,string>)[value] ?? value; }
   private afterSave(text: string): void { this.saving = false; this.message = text; this.reset(); this.load(true); }
   private emptyRule(): SavePosteErrorRule { return { name: '', product: '*', function: '*', errorCode: null, errorPattern: '', matchMode: 'exact', classification: 'temporary', recoveryAction: 'retry_same_step', restartFunction: null, maxAttempts: 3, delaySeconds: 60, requiresVerification: false, allowsRiskyReplay: false, isActive: true }; }
