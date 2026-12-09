@@ -739,25 +739,18 @@ export class SendsComponent {
   }
 
   isBackofficeActionLocked(send: Sends): boolean {
-    const requiresInProgressState = [ProductTypes.Rol, ProductTypes.lol, ProductTypes.mol, ProductTypes.col4, ProductTypes.col1, ProductTypes.agolB, ProductTypes.agolM]
-      .includes(send.productType);
-
-    return requiresInProgressState
-      ? send.currentStateInt === CurrentState.inlavorazione
-      : [CurrentState.presaInCarico, CurrentState.inlavorazione].includes(send.currentStateInt as CurrentState);
+    return send.currentStateInt === CurrentState.inlavorazione;
   }
 
   isFinalConversionUnresolved(send: Sends): boolean {
     return [ProductTypes.mol, ProductTypes.col4, ProductTypes.col1, ProductTypes.agolB, ProductTypes.agolM].includes(send.productType)
-      && (send.currentStateInt === CurrentState.documentoValidato || (send.stato || '').toLocaleLowerCase('it-IT').includes('conversione finale'));
+      && send.currentStateInt === CurrentState.documentoValidato;
   }
 
-  isEditLocked(send: Sends): boolean { return this.isBackofficeActionLocked(send) || this.isFinalConversionUnresolved(send); }
+  isEditLocked(send: Sends): boolean { return this.isBackofficeActionLocked(send); }
 
   backofficeActionTooltip(send: Sends, action: string): string {
-    return (action === 'Modifica spedizione' && this.isFinalConversionUnresolved(send))
-      ? 'Conversione Poste non conclusa: controllare lo stato della richiesta prima di reinviare'
-      : this.isBackofficeActionLocked(send)
+    return this.isBackofficeActionLocked(send)
       ? 'Spedizione già presa in carico: azione non disponibile'
       : action;
   }
