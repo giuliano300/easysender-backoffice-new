@@ -1,12 +1,6 @@
-<nav aria-label="breadcrumb">
-    <ol class="breadcrumb" style="justify-content: space-between;">
-        <li aria-current="page" class="breadcrumb-item active">Report invii</li>
-        <li>Invii totali: <span>{{totaleInvii}}</span> - Costo totale: <span>{{costoTotale}}€</span></li>
-    </ol>
-</nav>
-<section class="page-head-card">
+<section class="page-head-card report-hero">
     <div>
-        <span class="page-eyebrow">ANALISI</span>
+        <span class="page-eyebrow"><i class="ri-line-chart-line"></i> ANALISI</span>
         <h1>Report invii</h1>
         <p>Consulta l’andamento degli invii per periodo, prodotto e cliente.</p>
     </div>
@@ -14,6 +8,15 @@
         <i class="ri-file-download-line"></i> Esporta CSV
     </button>
 </section>
+
+<section class="report-kpis" aria-label="Riepilogo report">
+    <article><span class="kpi-icon sends"><i class="ri-mail-send-line"></i></span><div><small>INVII TOTALI</small><strong>{{ totaleInvii | number }}</strong><p>Nel periodo selezionato</p></div></article>
+    <article><span class="kpi-icon clients"><i class="ri-building-2-line"></i></span><div><small>CLIENTI</small><strong>{{ clientiTotali | number }}</strong><p>Con almeno un invio</p></div></article>
+    <article><span class="kpi-icon documents"><i class="ri-file-list-3-line"></i></span><div><small>DOCUMENTI</small><strong>{{ documentiTotali | number }}</strong><p>GED e GED Poste</p></div></article>
+    <article><span class="kpi-icon cost"><i class="ri-money-euro-circle-line"></i></span><div><small>COSTO TOTALE</small><strong>{{ costoTotale | number:'1.2-2' }} €</strong><p>Tutti i risultati filtrati</p></div></article>
+    <article><span class="kpi-icon average"><i class="ri-scales-3-line"></i></span><div><small>COSTO MEDIO</small><strong>{{ costoMedioInvio | number:'1.2-2' }} €</strong><p>Per singolo invio</p></div></article>
+</section>
+
 <mat-card class="trinta-card to-do-list-card mb-10 bg-white border-none d-block filter filter-card filters">
     <mat-card-content>
         <details class="filter-disclosure">
@@ -73,12 +76,12 @@
                     <div class="col-lg-1">
                          <button mat-button class="filter" type="submit" [disabled]="form.invalid" (click)="onSubmit()">
                             Filtra
-                        </button>               
+                        </button>
                     </div>
                     <div class="col-lg-1">
                          <button mat-button class="filterRemove" type="submit" [disabled]="!isFiltered" (click)="filterRemove()">
                             Rimuovi
-                        </button>               
+                        </button>
                     </div>
                 </div>
             </div>
@@ -91,12 +94,11 @@
     <mat-progress-bar *ngIf="firstLoading" mode="indeterminate"></mat-progress-bar>
 </div>
 
-<mat-card
-    class="trinta-card to-do-list-card mb-25 bg-white border-none d-block"
->
+<mat-card class="trinta-card to-do-list-card mb-25 bg-white border-none d-block report-table-card send-report-table-card">
     <mat-card-content>
+        <div class="results-head"><div><span>RISULTATI</span><h2>Dettaglio per cliente</h2><p>Volumi, documenti e costo complessivo del periodo selezionato.</p></div><span class="results-count">{{ reports.length }} clienti</span></div>
         <div class="to-do-list-table">
-            <div class="table-responsive">
+            <div class="table-responsive" tabindex="0" aria-label="Risultati del report invii">
                 <table mat-table [dataSource]="dataSource">
 
                     <ng-container matColumnDef="userComplete">
@@ -105,7 +107,7 @@
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative">
-                                <h6 class="mt-0 mb-0 report-client" [matTooltip]="element.userComplete" matTooltipPosition="above">
+                                <h6 class="mt-0 mb-0 report-client">
                                     {{element.userComplete}}
                                 </h6>
                             </div>
@@ -114,7 +116,7 @@
 
                     <ng-container matColumnDef="sends">
                         <th mat-header-cell *matHeaderCellDef class="pl-0">
-                            Numero di invii
+                            Invii
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative">
@@ -127,7 +129,7 @@
 
                     <ng-container matColumnDef="ged">
                         <th mat-header-cell *matHeaderCellDef class="pl-0">
-                            Numero di ged
+                            GED
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative line-big">
@@ -140,7 +142,7 @@
 
                     <ng-container matColumnDef="gedPoste">
                         <th mat-header-cell *matHeaderCellDef class="pl-0">
-                            Numero di ged poste
+                            GED Poste
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative">
@@ -158,7 +160,7 @@
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative">
                                 <h6 class="mt-0 mb-0">
-                                    {{element.price}}
+                                    {{element.price | number:'1.2-2'}} €
                                 </h6>
                             </div>
                         </td>
@@ -177,7 +179,7 @@
                         </td>
                     </ng-container>
 
-                    <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                    <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
                     <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
                     <!-- Riga nessun dato -->
                     <tr class="mat-row" *matNoDataRow>
@@ -188,8 +190,34 @@
 
                 </table>
             </div>
-            <mat-paginator [pageSize]="50" [pageSizeOptions]="[20, 50, 100]"></mat-paginator>
-            <div class="report-grand-total" *ngIf="!firstLoading"><strong>Totale generale</strong><span>Invii: <b>{{ totaleInvii | number }}</b></span><span>GED: <b>{{ totaleGed | number }}</b></span><span>GED Poste: <b>{{ totaleGedPoste | number }}</b></span><span>Costo totale: <b>{{ costoTotale | number:'1.2-2' }} €</b></span><small>Tutti i risultati dei filtri applicati</small></div>
+            <div class="report-grand-total total-report-footer" *ngIf="!firstLoading">
+                <div class="total-footer-label">
+                    <span class="total-footer-icon"><i class="ri-calculator-line"></i></span>
+                    <div>
+                        <small>RIEPILOGO</small>
+                        <strong>Totale generale</strong>
+                        <p>Tutti i risultati dei filtri applicati</p>
+                    </div>
+                </div>
+                <div class="total-footer-metrics">
+                    <div class="total-footer-metric">
+                        <small>INVII</small>
+                        <strong>{{ totaleInvii | number }}</strong>
+                    </div>
+                    <div class="total-footer-metric">
+                        <small>GED</small>
+                        <strong>{{ totaleGed | number }}</strong>
+                    </div>
+                    <div class="total-footer-metric">
+                        <small>GED POSTE</small>
+                        <strong>{{ totaleGedPoste | number }}</strong>
+                    </div>
+                    <div class="total-footer-metric total-footer-cost">
+                        <small>COSTO TOTALE</small>
+                        <strong>{{ costoTotale | number:'1.2-2' }} <span>€</span></strong>
+                    </div>
+                </div>
+            </div>
         </div>
     </mat-card-content>
 </mat-card>

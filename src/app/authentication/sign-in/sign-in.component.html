@@ -12,13 +12,15 @@
                     <span>AMMINISTRAZIONE</span>
                     <h1>Le spedizioni, sotto controllo.</h1>
                     <p>Gestione centralizzata di utenti, invii, stati e report.</p>
+                    <div class="login-capabilities"><span><i class="ri-mail-send-line"></i> Invii</span><span><i class="ri-pulse-line"></i> Stati</span><span><i class="ri-bar-chart-box-line"></i> Report</span></div>
                 </div>
             </aside>
 
             <section class="trinta-form">
                 <div class="login-head">
+                    <div class="login-context"><span><i class="ri-shield-keyhole-line"></i></span><div><b>BACKOFFICE EASYSENDER</b><small>Gestione operativa</small></div></div>
                     <span>ACCESSO RISERVATO</span>
-                    <h3>EasySender Backoffice</h3>
+                    <h3>Bentornato</h3>
                     <p>Usa le credenziali del tuo profilo amministratore.</p>
                 </div>
 
@@ -50,10 +52,11 @@
 
                     <div class="login-error" *ngIf="isError">Username o password errata.</div>
                     <button mat-button class="login-submit" type="submit" [disabled]="authForm.invalid">
-                        <span *ngIf="!sendLogin">Accedi al backoffice</span>
+                        <span *ngIf="!sendLogin">Accedi al backoffice <i class="ri-arrow-right-line"></i></span>
                         <mat-spinner *ngIf="sendLogin" class="mat-spinner" diameter="22"></mat-spinner>
                     </button>
                 </form>
+                <div class="login-security"><i class="ri-lock-2-line"></i><span>Accesso protetto riservato agli amministratori EasySender.</span></div>
             </section>
         </div>
     </div>

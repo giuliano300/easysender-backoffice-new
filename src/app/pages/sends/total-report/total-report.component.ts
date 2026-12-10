@@ -1,14 +1,13 @@
-import { Component, ViewChild } from '@angular/core';
+import { Component } from '@angular/core';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { FeathericonsModule } from '../../../icons/feathericons/feathericons.module';
 import { MatFormField, MatFormFieldModule, MatLabel } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -28,6 +27,7 @@ import { Reports } from '../../../interfaces/Reports';
 import { TotalReport } from '../../../interfaces/TotalReport';
 import { MatProgressBar } from "@angular/material/progress-bar";
 import { CsvExportService } from '../../../services/csv-export.service';
+import { EwtMarginRule } from '../../../interfaces/EwtMarginRule';
 
 export const IT_DATE_FORMATS = {
   parse: {
@@ -48,13 +48,13 @@ export const IT_DATE_FORMATS = {
     MatButtonModule,
     MatSlideToggleModule,
     MatMenuModule,
-    MatPaginatorModule,
     MatTableModule,
     MatCheckboxModule,
     FeathericonsModule,
     MatFormField,
     MatLabel,
     ReactiveFormsModule,
+    FormsModule,
     MatInputModule,
     MatTooltipModule,
     CommonModule,
@@ -107,14 +107,37 @@ export class TotalReportComponent {
   ];
 
   users: CompleteUser[] = [];
+  marginRules: EwtMarginRule[] = [
+    this.defaultMarginRule('ROL'),
+    this.defaultMarginRule('LOL'),
+    this.defaultMarginRule('TOL'),
+    this.defaultMarginRule('MOL'),
+    this.defaultMarginRule('COL'),
+    this.defaultMarginRule('VOL'),
+    this.defaultMarginRule('AGOL', 'fixed', 1)
+  ];
+  marginRulesLoading = false;
+  marginSavingProduct = '';
+  marginMessage = '';
+  marginError = '';
 
   totaleInvii: number = 0;
 
   costoTotale: number = 0;
+  get clientiTotali(): number { return this.reports.length; }
+  get prodottiAttivi(): number {
+    const products: Array<keyof TotalReport> = ['rol', 'lol', 'tol', 'mol', 'col', 'vol', 'agol'];
+    return products.filter(product => this.reports.some(row => (Number(row[product]) || 0) > 0)).length;
+  }
+  get ewtProfitTotal(): number {
+    return this.marginRules.reduce((total, rule) => total + this.profitForRule(rule), 0);
+  }
+
+  isTextTruncated(element: HTMLElement): boolean {
+    return element.scrollWidth > element.clientWidth;
+  }
 
   dataSource = new MatTableDataSource<TotalReport>(this.reports);
-
-  @ViewChild(MatPaginator) paginator!: MatPaginator;
 
   isFiltered: boolean = false;
 
@@ -157,6 +180,80 @@ export class TotalReportComponent {
     this.getTotalReports(params);
 
     this.getUsers();
+    this.loadMarginRules();
+  }
+
+  loadMarginRules(): void {
+    this.marginRulesLoading = true;
+    this.marginError = '';
+    this.sendService.getEwtMarginRules().subscribe({
+      next: rules => {
+        const byProduct = new Map(rules.map(rule => [rule.productCode.toUpperCase(), rule]));
+        this.marginRules = this.marginRules.map(defaultRule => {
+          const saved = byProduct.get(defaultRule.productCode);
+          return saved ? { ...saved, productCode: saved.productCode.toUpperCase(), configured: true } : defaultRule;
+        });
+        this.marginRulesLoading = false;
+      },
+      error: () => {
+        this.marginRulesLoading = false;
+        this.marginError = 'Configurazione margini non disponibile. Esegui lo script database e pubblica il backend aggiornato.';
+      }
+    });
+  }
+
+  saveMarginRule(rule: EwtMarginRule): void {
+    if (this.marginSavingProduct || rule.value < 0) return;
+    this.marginSavingProduct = rule.productCode;
+    this.marginMessage = '';
+    this.marginError = '';
+    this.sendService.saveEwtMarginRule(rule).subscribe({
+      next: saved => {
+        Object.assign(rule, saved, { configured: true });
+        this.marginSavingProduct = '';
+        this.marginMessage = `Regola ${rule.productCode} salvata.`;
+      },
+      error: error => {
+        this.marginSavingProduct = '';
+        this.marginError = error?.error?.message || `Impossibile salvare la regola ${rule.productCode}.`;
+      }
+    });
+  }
+
+  deleteMarginRule(rule: EwtMarginRule): void {
+    if (!rule.configured || this.marginSavingProduct) return;
+    this.marginSavingProduct = rule.productCode;
+    this.marginMessage = '';
+    this.marginError = '';
+    this.sendService.deleteEwtMarginRule(rule.productCode).subscribe({
+      next: () => {
+        Object.assign(rule, this.defaultMarginRule(rule.productCode, rule.productCode === 'AGOL' ? 'fixed' : 'percentage', 0), { isActive: false });
+        this.marginSavingProduct = '';
+        this.marginMessage = `Regola ${rule.productCode} eliminata.`;
+      },
+      error: () => {
+        this.marginSavingProduct = '';
+        this.marginError = `Impossibile eliminare la regola ${rule.productCode}.`;
+      }
+    });
+  }
+
+  updateMarginValue(rule: EwtMarginRule, value: string): void {
+    rule.value = Math.max(0, Number(value) || 0);
+  }
+
+  profitForRule(rule: EwtMarginRule): number {
+    if (!rule.isActive || !rule.configured) return 0;
+    const key = rule.productCode.toLowerCase();
+    const countKey = key as keyof TotalReport;
+    const priceKey = `${key}Price` as keyof TotalReport;
+    const count = this.reports.reduce((sum, row) => sum + (Number(row[countKey]) || 0), 0);
+    const netAmount = this.reports.reduce((sum, row) => sum + (Number(row[priceKey]) || 0), 0);
+    return rule.calculationType === 'fixed' ? count * rule.value : netAmount * rule.value / 100;
+  }
+
+  private defaultMarginRule(productCode: string, calculationType: 'percentage' | 'fixed' = 'percentage', value = 4): EwtMarginRule {
+    return { productCode, calculationType, value, netOfVat: true, isActive: true, configured: true };
   }
 
 
@@ -234,7 +331,6 @@ export class TotalReportComponent {
       next: (data: TotalReport[]) => {
         this.reports = data;
         this.dataSource = new MatTableDataSource<TotalReport>(this.reports);
-        this.dataSource.paginator = this.paginator;
 
         this.firstLoading = false;
 

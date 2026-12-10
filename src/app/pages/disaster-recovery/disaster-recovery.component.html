@@ -1,8 +1,8 @@
 <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item active">Disaster recovery</li></ol></nav>
 
 <section class="page-head-card dr-hero">
-  <div><span class="page-eyebrow">PROTEZIONE DATI</span><h1>Disaster recovery</h1><p>Backup verificato su due dischi del server. Se configurata nel servizio, la terza copia viene caricata compressa su FTP/FTPS.</p></div>
-  <div class="dr-hero-actions"><button mat-button type="button" class="filterRemove" (click)="load()"><i class="ri-refresh-line"></i> Aggiorna</button><button mat-button type="button" class="filter" (click)="runNow()" [disabled]="running"><i class="ri-play-line"></i> {{ running ? 'Richiesto…' : 'Esegui ora' }}</button></div>
+  <div><span class="page-eyebrow"><i class="ri-database-2-line"></i> PROTEZIONE DATI</span><h1>Disaster recovery</h1><p>Backup verificato su due dischi del server. Se configurata nel servizio, la terza copia viene caricata compressa su FTP/FTPS.</p></div>
+  <div class="page-head-actions dr-hero-actions"><button mat-button type="button" class="page-head-action page-head-action-secondary" (click)="load()"><i class="ri-refresh-line"></i> Aggiorna</button><button mat-button type="button" class="page-head-action" (click)="runNow()" [disabled]="running"><i class="ri-play-line"></i> {{ running ? 'Richiesto…' : 'Esegui ora' }}</button></div>
 </section>
 
 <div class="dr-message success" *ngIf="message"><i class="ri-checkbox-circle-line"></i>{{ message }}</div>

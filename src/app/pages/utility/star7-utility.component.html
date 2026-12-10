@@ -63,6 +63,9 @@
           <button *ngIf="running" mat-stroked-button type="button" class="cancel-button" (click)="cancel()" [disabled]="cancelling">
             <i class="ri-stop-circle-line"></i>{{ cancelling ? 'Annullamento…' : 'Annulla' }}
           </button>
+          <button *ngIf="job || error" mat-stroked-button type="button" class="reset-button" (click)="reset()" [disabled]="starting || cancelling || resetting">
+            <i [class]="resetting ? 'ri-loader-4-line spin' : 'ri-restart-line'"></i>{{ resetting ? 'Azzeramento…' : running ? 'Annulla e azzera' : 'Azzera' }}
+          </button>
         </div>
       </mat-card-content>
     </mat-card>

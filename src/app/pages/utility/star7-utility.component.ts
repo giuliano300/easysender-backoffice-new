@@ -29,6 +29,7 @@ export class Star7UtilityComponent implements OnInit, OnDestroy {
   job?: Star7Job;
   starting = false;
   cancelling = false;
+  resetting = false;
   downloading = false;
   error = '';
   private pollTimer?: ReturnType<typeof setTimeout>;
@@ -69,6 +70,7 @@ export class Star7UtilityComponent implements OnInit, OnDestroy {
     this.job = undefined;
     const batchSize = Math.trunc(Number(this.batchSize));
     if (!Number.isFinite(batchSize) || batchSize < 1 || batchSize > 50) {
+      this.starting = false;
       this.error = 'Le spedizioni per blocco devono essere comprese tra 1 e 50.';
       return;
     }
@@ -96,6 +98,24 @@ export class Star7UtilityComponent implements OnInit, OnDestroy {
       next: () => { this.cancelling = false; this.schedulePoll(200); },
       error: () => { this.cancelling = false; this.error = 'Impossibile annullare il processo.'; }
     });
+  }
+
+  reset(): void {
+    if (this.starting || this.cancelling || this.resetting) return;
+
+    if (this.job && this.running) {
+      this.resetting = true;
+      this.api.cancel(this.job.id).subscribe({
+        next: () => this.clearState(),
+        error: () => {
+          this.resetting = false;
+          this.error = 'Impossibile annullare e azzerare il processo.';
+        }
+      });
+      return;
+    }
+
+    this.clearState();
   }
 
   download(): void {
@@ -136,6 +156,25 @@ export class Star7UtilityComponent implements OnInit, OnDestroy {
       },
       error: () => { this.error = 'Connessione con il processo interrotta.'; }
     });
+  }
+
+  private clearState(): void {
+    if (this.pollTimer) {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = undefined;
+    }
+
+    this.job = undefined;
+    this.error = '';
+    this.cancelling = false;
+    this.resetting = false;
+    this.downloading = false;
+    this.downloadedJobId = undefined;
+    this.startDate = this.shiftMonths(new Date(), -1);
+    this.endDate = new Date();
+    this.batchSize = 20;
+    localStorage.removeItem(this.activeJobKey);
+    localStorage.removeItem(this.downloadedJobKey);
   }
 
   private toApiDate(value: Date): string {

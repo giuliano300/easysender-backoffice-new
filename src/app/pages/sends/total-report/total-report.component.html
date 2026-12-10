@@ -1,12 +1,6 @@
-<nav aria-label="breadcrumb">
-    <ol class="breadcrumb" style="justify-content: space-between;">
-        <li aria-current="page" class="breadcrumb-item active">Report generale</li>
-        <li>Invii totali: <span>{{totaleInvii}}</span> - Costo totale: <span>{{ costoTotale | number:'1.2-2' }}€</span></li>
-    </ol>
-</nav>
-<section class="page-head-card">
+<section class="page-head-card report-hero">
     <div>
-        <span class="page-eyebrow">ANALISI</span>
+        <span class="page-eyebrow"><i class="ri-pie-chart-2-line"></i> ANALISI</span>
         <h1>Report generale</h1>
         <p>Una vista complessiva sui volumi e sugli esiti delle spedizioni.</p>
     </div>
@@ -14,6 +8,60 @@
         <i class="ri-file-download-line"></i> Esporta CSV
     </button>
 </section>
+
+<section class="report-kpis" aria-label="Riepilogo generale">
+    <article><span class="kpi-icon sends"><i class="ri-mail-send-line"></i></span><div><small>INVII TOTALI</small><strong>{{ totaleInvii | number }}</strong><p>Su tutti i prodotti</p></div></article>
+    <article><span class="kpi-icon clients"><i class="ri-building-2-line"></i></span><div><small>CLIENTI</small><strong>{{ clientiTotali | number }}</strong><p>Con volumi nel periodo</p></div></article>
+    <article><span class="kpi-icon documents"><i class="ri-stack-line"></i></span><div><small>PRODOTTI ATTIVI</small><strong>{{ prodottiAttivi }}</strong><p>Tipologie utilizzate</p></div></article>
+    <article><span class="kpi-icon cost"><i class="ri-money-euro-circle-line"></i></span><div><small>COSTO TOTALE</small><strong>{{ costoTotale | number:'1.2-2' }} €</strong><p>Tutti i risultati filtrati</p></div></article>
+    <article><span class="kpi-icon profit"><i class="ri-funds-line"></i></span><div><small>GUADAGNO EWT</small><strong>{{ ewtProfitTotal | number:'1.2-2' }} €</strong><p>Secondo le regole attive</p></div></article>
+</section>
+
+<mat-card class="trinta-card ewt-margin-card mb-10 bg-white border-none d-block">
+    <mat-card-content>
+        <details class="ewt-margin-disclosure">
+        <summary class="ewt-margin-head">
+            <div>
+                <span>CONFIGURAZIONE ECONOMICA</span>
+                <h2>Margini EWT per prodotto</h2>
+                <p>Imposta un importo fisso per invio oppure una percentuale sul costo netto, IVA esclusa.</p>
+            </div>
+            <div class="ewt-margin-summary-actions">
+                <div class="ewt-margin-total"><small>GUADAGNO NEL PERIODO</small><strong>{{ ewtProfitTotal | number:'1.2-2' }} €</strong></div>
+                <i class="ri-arrow-down-s-line ewt-margin-toggle"></i>
+            </div>
+        </summary>
+        <div class="ewt-margin-body">
+        <div class="ewt-margin-feedback success" *ngIf="marginMessage">{{ marginMessage }}</div>
+        <div class="ewt-margin-feedback error" *ngIf="marginError">{{ marginError }}</div>
+        <div class="ewt-margin-table" [class.loading]="marginRulesLoading">
+            <div class="ewt-margin-row ewt-margin-table-head">
+                <span>Prodotto</span><span>Calcolo</span><span>Valore</span><span>Base</span><span>Attiva</span><span>Guadagno periodo</span><span>Azioni</span>
+            </div>
+            <div class="ewt-margin-row" *ngFor="let rule of marginRules">
+                <strong class="ewt-product">{{ rule.productCode }}</strong>
+                <select [(ngModel)]="rule.calculationType" [disabled]="marginSavingProduct === rule.productCode">
+                    <option value="percentage">Percentuale</option>
+                    <option value="fixed">Importo fisso</option>
+                </select>
+                <label class="ewt-value-input">
+                    <input type="number" min="0" step="0.01" [value]="rule.value" (input)="updateMarginValue(rule, $any($event.target).value)" [disabled]="marginSavingProduct === rule.productCode">
+                    <span>{{ rule.calculationType === 'percentage' ? '%' : '€' }}</span>
+                </label>
+                <span class="ewt-net-badge">IVA esclusa</span>
+                <mat-slide-toggle [(ngModel)]="rule.isActive" [disabled]="marginSavingProduct === rule.productCode"></mat-slide-toggle>
+                <strong class="ewt-profit-preview">{{ profitForRule(rule) | number:'1.2-2' }} €</strong>
+                <div class="ewt-margin-actions">
+                    <button type="button" class="ewt-save" (click)="saveMarginRule(rule)" [disabled]="!!marginSavingProduct"><i class="ri-save-line"></i> Salva</button>
+                    <button type="button" class="ewt-delete" (click)="deleteMarginRule(rule)" [disabled]="!rule.configured || !!marginSavingProduct" aria-label="Elimina regola"><i class="ri-delete-bin-line"></i></button>
+                </div>
+            </div>
+        </div>
+        </div>
+        </details>
+    </mat-card-content>
+</mat-card>
+
 <mat-card class="trinta-card to-do-list-card mb-10 bg-white border-none d-block filter filter-card filters">
     <mat-card-content>
         <details class="filter-disclosure">
@@ -60,12 +108,12 @@
                     <div class="col-lg-1">
                          <button mat-button class="filter" type="submit" [disabled]="form.invalid" (click)="onSubmit()">
                             Filtra
-                        </button>               
+                        </button>
                     </div>
                     <div class="col-lg-1">
                          <button mat-button class="filterRemove" type="submit" [disabled]="!isFiltered" (click)="filterRemove()">
                             Rimuovi
-                        </button>               
+                        </button>
                     </div>
                 </div>
             </div>
@@ -79,12 +127,11 @@
     <mat-progress-bar *ngIf="firstLoading" mode="indeterminate"></mat-progress-bar>
 </div>
 
-<mat-card
-    class="trinta-card to-do-list-card mb-25 bg-white border-none d-block"
->
+<mat-card class="trinta-card to-do-list-card mb-25 bg-white border-none d-block report-table-card total-report-table-card">
     <mat-card-content>
+        <div class="results-head"><div><span>RISULTATI</span><h2>Volumi per prodotto</h2><p>Confronta quantità e costi di ogni servizio per cliente.</p></div><span class="results-count">{{ reports.length }} clienti</span></div>
         <div class="to-do-list-table">
-            <div class="table-responsive">
+            <div class="table-responsive" tabindex="0" aria-label="Risultati del report generale">
                 <table mat-table [dataSource]="dataSource">
 
                     <ng-container matColumnDef="userComplete">
@@ -93,7 +140,10 @@
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative">
-                                <h6 class="mt-0 mb-0 truncate" matTooltip="{{element.userComplete}}" matTooltipPosition="right">
+                                <h6 #clientName class="mt-0 mb-0 truncate"
+                                    [matTooltip]="element.userComplete"
+                                    [matTooltipDisabled]="!isTextTruncated(clientName)"
+                                    matTooltipPosition="right">
                                     {{element.userComplete}}
                                 </h6>
                             </div>
@@ -115,12 +165,12 @@
 
                     <ng-container matColumnDef="rolPrice">
                         <th mat-header-cell *matHeaderCellDef class="pl-0">
-                            Prezzo ROL
+                            ROL (€)
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative line-big">
                                 <h6 class="mt-0 mb-0">
-                                    {{element.rolPrice}}
+                                    {{element.rolPrice | number:'1.2-2'}} €
                                 </h6>
                             </div>
                         </td>
@@ -141,12 +191,12 @@
 
                     <ng-container matColumnDef="lolPrice">
                         <th mat-header-cell *matHeaderCellDef class="pl-0">
-                            Prezzo LOL
+                            LOL (€)
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative">
                                 <h6 class="mt-0 mb-0">
-                                    {{element.lolPrice}}
+                                    {{element.lolPrice | number:'1.2-2'}} €
                                 </h6>
                             </div>
                         </td>
@@ -167,12 +217,12 @@
 
                     <ng-container matColumnDef="tolPrice">
                         <th mat-header-cell *matHeaderCellDef class="pl-0">
-                            Prezzo TOL
+                            TOL (€)
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative">
                                 <h6 class="mt-0 mb-0">
-                                    {{element.tolPrice}}
+                                    {{element.tolPrice | number:'1.2-2'}} €
                                 </h6>
                             </div>
                         </td>
@@ -193,12 +243,12 @@
 
                     <ng-container matColumnDef="molPrice">
                         <th mat-header-cell *matHeaderCellDef class="pl-0">
-                            Prezzo MOL
+                            MOL (€)
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative">
                                 <h6 class="mt-0 mb-0">
-                                    {{element.molPrice}}
+                                    {{element.molPrice | number:'1.2-2'}} €
                                 </h6>
                             </div>
                         </td>
@@ -219,12 +269,12 @@
 
                     <ng-container matColumnDef="colPrice">
                         <th mat-header-cell *matHeaderCellDef class="pl-0">
-                            Prezzo COL
+                            COL (€)
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative">
                                 <h6 class="mt-0 mb-0">
-                                    {{element.colPrice}}
+                                    {{element.colPrice | number:'1.2-2'}} €
                                 </h6>
                             </div>
                         </td>
@@ -245,12 +295,12 @@
 
                     <ng-container matColumnDef="volPrice">
                         <th mat-header-cell *matHeaderCellDef class="pl-0">
-                            Prezzo VOL
+                            VOL (€)
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative">
                                 <h6 class="mt-0 mb-0">
-                                    {{element.volPrice}}
+                                    {{element.volPrice | number:'1.2-2'}} €
                                 </h6>
                             </div>
                         </td>
@@ -271,12 +321,12 @@
 
                     <ng-container matColumnDef="agolPrice">
                         <th mat-header-cell *matHeaderCellDef class="pl-0">
-                            Prezzo AGOL
+                            AGOL (€)
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative">
                                 <h6 class="mt-0 mb-0">
-                                    {{element.agolPrice}}
+                                    {{element.agolPrice | number:'1.2-2'}} €
                                 </h6>
                             </div>
                         </td>
@@ -284,7 +334,7 @@
 
                     <ng-container matColumnDef="sends">
                         <th mat-header-cell *matHeaderCellDef class="pl-0">
-                            Totale invii
+                            TOT
                         </th>
                         <td mat-cell *matCellDef="let element" class="pl-0">
                             <div class="position-relative">
@@ -295,7 +345,7 @@
                         </td>
                     </ng-container>
 
-                    <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                    <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
                     <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
                     <!-- Riga nessun dato -->
                     <tr class="mat-row" *matNoDataRow>
@@ -306,8 +356,26 @@
 
                 </table>
             </div>
-            <mat-paginator [pageSize]="50" [pageSizeOptions]="[20, 50, 100]"></mat-paginator>
-            <div class="report-grand-total" *ngIf="!firstLoading"><strong>Totale generale</strong><span>Invii: <b>{{ totaleInvii | number }}</b></span><span>Costo totale: <b>{{ costoTotale | number:'1.2-2' }} €</b></span><small>Tutti i risultati dei filtri applicati</small></div>
+            <div class="report-grand-total total-report-footer" *ngIf="!firstLoading">
+                <div class="total-footer-label">
+                    <span class="total-footer-icon"><i class="ri-calculator-line"></i></span>
+                    <div>
+                        <small>RIEPILOGO</small>
+                        <strong>Totale generale</strong>
+                        <p>Tutti i risultati dei filtri applicati</p>
+                    </div>
+                </div>
+                <div class="total-footer-metrics">
+                    <div class="total-footer-metric">
+                        <small>INVII</small>
+                        <strong>{{ totaleInvii | number }}</strong>
+                    </div>
+                    <div class="total-footer-metric total-footer-cost">
+                        <small>COSTO TOTALE</small>
+                        <strong>{{ costoTotale | number:'1.2-2' }} <span>€</span></strong>
+                    </div>
+                </div>
+            </div>
         </div>
     </mat-card-content>
 </mat-card>

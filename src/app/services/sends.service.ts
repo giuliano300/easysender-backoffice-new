@@ -6,6 +6,7 @@ import { Sends } from '../interfaces/Sends';
 import { Reports } from '../interfaces/Reports';
 import { TotalReport } from '../interfaces/TotalReport';
 import { OperationListItem } from '../interfaces/OperationListItem';
+import { EwtMarginRule } from '../interfaces/EwtMarginRule';
 
 @Injectable({
   providedIn: 'root'
@@ -132,6 +133,23 @@ export class SendsService {
     console.log(params.toString());
 
     return this.http.get<TotalReport[]>(this.apiUrl + '/GetTotalReport', { params });
+  }
+
+  getEwtMarginRules(): Observable<EwtMarginRule[]> {
+    return this.http.get<EwtMarginRule[]>(API_URL + 'EwtMarginRules');
+  }
+
+  saveEwtMarginRule(rule: EwtMarginRule): Observable<EwtMarginRule> {
+    return this.http.put<EwtMarginRule>(API_URL + 'EwtMarginRules/' + rule.productCode, {
+      calculationType: rule.calculationType,
+      value: rule.value,
+      netOfVat: rule.netOfVat,
+      isActive: rule.isActive
+    });
+  }
+
+  deleteEwtMarginRule(productCode: string): Observable<void> {
+    return this.http.delete<void>(API_URL + 'EwtMarginRules/' + productCode);
   }
 
   private formatLocalDate(date: Date): string {

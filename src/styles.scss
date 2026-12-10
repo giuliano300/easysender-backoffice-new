@@ -714,43 +714,66 @@ nav[aria-label="breadcrumb"] {
     .breadcrumb-item.active { color: var(--manager-ink); }
 }
 
-/* Le pagine usano una testata editoriale dedicata come NAgorà. */
+/* Hero condiviso: lo stesso linguaggio navy/oro della utility Star7. */
 .main-content nav[aria-label="breadcrumb"] { display: none !important; }
 
 .page-head-card {
     position: relative; display: flex; align-items: center; justify-content: space-between; gap: 30px;
-    min-height: 108px; margin-bottom: 14px; padding: 20px 24px 20px 28px; border: 1px solid var(--manager-border); border-radius: 14px;
-    background: var(--manager-surface); color: var(--manager-ink); overflow: hidden;
+    margin-bottom: 22px; padding: 34px 42px; overflow: hidden;
+    border: 1px solid rgba(215, 173, 79, .24); border-radius: 22px;
+    background: radial-gradient(circle at 82% 18%, rgba(215, 173, 79, .2), transparent 28%), linear-gradient(130deg, #0d1832 0%, #14264d 56%, #1b315e 100%);
+    color: #fff; box-shadow: 0 22px 60px rgba(15, 29, 60, .18);
 }
-.page-head-card::before { content: ''; position: absolute; inset: 18px auto 18px 0; width: 4px; border-radius: 0 4px 4px 0; background: var(--manager-accent-strong); box-shadow: none; }
+.page-head-card::before, .page-head-card::after { position: absolute; content: ''; border: 1px solid rgba(255, 255, 255, .07); border-radius: 50%; pointer-events: none; }
+.page-head-card::before { width: 310px; height: 310px; right: 80px; bottom: -205px; }
+.page-head-card::after { width: 180px; height: 180px; right: -52px; top: -88px; }
 .page-head-card > * { position: relative; z-index: 1; }
-.page-head-card .page-eyebrow { color: var(--manager-accent-strong); font-size: 9px; font-weight: 700; letter-spacing: .11em; }
-.page-head-card h1 { margin: 5px 0 4px; color: var(--manager-ink) !important; font-size: clamp(25px, 2.4vw, 31px) !important; line-height: 1.1; letter-spacing: -.035em; }
-.page-head-card p { max-width: 720px; margin: 0; color: var(--manager-muted) !important; font-size: 12px; line-height: 1.5; }
-.page-head-card .page-head-action { display: inline-flex !important; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px !important; border: 1px solid var(--manager-accent-strong) !important; border-radius: 9px !important; background: var(--manager-accent-strong) !important; color: #fff !important; font-size: 13px; font-weight: 400; white-space: nowrap; }
+.page-head-card .page-eyebrow { display: inline-flex !important; align-items: center !important; gap: 7px !important; margin: 0 0 13px !important; color: #e4c36f !important; font-size: 11px !important; font-weight: 550 !important; line-height: 1 !important; letter-spacing: .14em !important; }
+.page-head-card .page-eyebrow i { flex: 0 0 auto; color: #e4c36f !important; font-size: 17px !important; line-height: 1 !important; }
+.page-head-card h1 { margin: 0 0 10px !important; color: #fff !important; font-size: clamp(29px, 3vw, 42px) !important; font-weight: 650; line-height: 1.1; letter-spacing: -.035em; }
+.page-head-card p { max-width: 820px; margin: 0 !important; color: #c9d3e7 !important; font-size: 13px; line-height: 1.75; }
+.page-head-card .page-head-action { display: inline-flex !important; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px !important; border: 1px solid rgba(255, 237, 185, .7) !important; border-radius: 10px !important; background: linear-gradient(145deg, #ffedb9, #d6aa48) !important; color: #17254b !important; font-size: 12px; font-weight: 700; white-space: nowrap; box-shadow: 0 10px 24px rgba(0, 0, 0, .18); }
+.page-head-card .page-head-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; }
+.page-head-card .page-head-action i { color: inherit !important; font-size: 17px; }
+.page-head-card .page-head-action.page-head-action-secondary { border-color: rgba(255, 255, 255, .18) !important; background: rgba(255, 255, 255, .08) !important; color: #e6edf9 !important; box-shadow: inset 0 1px rgba(255, 255, 255, .08); }
+.page-head-card .page-head-action.page-head-action-secondary:hover:not(:disabled) { border-color: rgba(255, 255, 255, .3) !important; background: rgba(255, 255, 255, .14) !important; color: #fff !important; box-shadow: 0 10px 22px rgba(0, 0, 0, .16) !important; }
+.page-head-card .page-head-action:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
 
 .page-head-card .page-head-action.csv-page-export {
-    min-height: 42px; padding: 4px 14px 4px 5px !important; border-color: var(--manager-accent-strong) !important;
-    border-radius: 9px !important; background: var(--manager-accent-strong) !important; color: #fff !important;
-    font-size: 13px; font-weight: 400; box-shadow: none; backdrop-filter: none;
+    min-height: 44px; padding: 4px 14px 4px 5px !important; border-color: rgba(255, 237, 185, .7) !important;
+    border-radius: 10px !important; background: linear-gradient(145deg, #ffedb9, #d6aa48) !important; color: #17254b !important;
+    font-size: 12px; font-weight: 700; box-shadow: 0 10px 24px rgba(0, 0, 0, .18); backdrop-filter: none;
 }
-.page-head-card .page-head-action.csv-page-export i { background: rgba(255, 255, 255, .15); color: #fff; box-shadow: none; }
+.page-head-card .page-head-action.csv-page-export i { background: rgba(23, 37, 75, .1); color: #17254b; box-shadow: none; }
 
 /* Mantiene leggibili le azioni della testata anche con gli state-layer di Material. */
 .page-head-card .page-head-action:hover:not(:disabled),
 .page-head-card .page-head-action.csv-page-export:hover:not(:disabled) {
     transform: translateY(-1px);
-    border-color: var(--color-brand-dark) !important;
-    background: var(--color-brand-dark) !important;
-    color: #fff !important;
-    box-shadow: 0 7px 16px rgba(31, 92, 116, .18) !important;
+    border-color: #ffe5a0 !important;
+    background: linear-gradient(145deg, #fff2c9, #e1b654) !important;
+    color: #101d3c !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .24) !important;
 }
 .page-head-card .page-head-action:hover:not(:disabled) i,
-.page-head-card .page-head-action.csv-page-export:hover:not(:disabled) i { color: #fff !important; }
+.page-head-card .page-head-action.csv-page-export:hover:not(:disabled) i { color: #101d3c !important; }
 .page-head-card .page-head-action .mat-mdc-button-persistent-ripple::before,
 .page-head-card .page-head-action .mat-ripple-element { background-color: transparent !important; opacity: 0 !important; }
 .page-head-card .page-head-action:active:not(:disabled),
 .page-head-card .page-head-action.csv-page-export:active:not(:disabled) { transform: translateY(0); box-shadow: none !important; }
+
+/* I due report condividono materialmente la stessa testata tabella. */
+body .main-content .trinta-card:is(.total-report-table-card, .send-report-table-card) .mat-mdc-header-row {
+    background: #e8f0f3 !important;
+}
+body .main-content .trinta-card:is(.total-report-table-card, .send-report-table-card) th.mat-mdc-header-cell {
+    background: #e8f0f3 !important;
+    background-color: #e8f0f3 !important;
+}
+body .main-content .trinta-card:is(.total-report-table-card, .send-report-table-card) th.mat-mdc-header-cell.mat-column-userComplete {
+    background: #dce9ed !important;
+    background-color: #dce9ed !important;
+}
 
 .section-caption { display: grid; gap: 3px; margin: 22px 2px 10px; }
 .section-caption span { color: var(--manager-accent-strong); font-size: 9px; font-weight: 700; letter-spacing: .1em; }
@@ -764,8 +787,10 @@ nav[aria-label="breadcrumb"] {
 .main-content .to-do-list-card:first-of-type .row { align-items: center; }
 
 @media (max-width: 767px) {
-    .page-head-card { min-height: auto; padding: 23px 20px; border-radius: 22px; }
-    .page-head-card h1 { font-size: 34px !important; }
+    .page-head-card { min-height: auto; padding: 27px 22px; border-radius: 16px; }
+    .page-head-card h1 { font-size: 30px !important; }
+    .page-head-card .page-head-actions { align-items: stretch; flex-direction: column; width: 100%; }
+    .page-head-card .page-head-actions .page-head-action { justify-content: center; width: 100%; }
 }
 
 .trinta-card, .mat-mdc-card {
@@ -1635,4 +1660,17 @@ body .main-content .to-do-list-table .mat-column-ctrl.action button.mat-mdc-butt
     .main-content .to-do-list-table > table:not(.mat-mdc-table) tbody td[data-label]:last-child { border-bottom: 0 !important; }
     .main-content .to-do-list-table > table:not(.mat-mdc-table) tbody td.no-data { display: block !important; padding: 20px 12px !important; text-align: center !important; }
     .main-content .to-do-list-table { overflow: visible !important; }
+}
+
+/* Report generale: l'header deve coprire le righe durante lo scroll interno. */
+body .main-content .total-report-table-card table.mat-mdc-table .mat-mdc-header-cell {
+    height: 56px !important;
+    padding: 0 16px !important;
+    background: #e8f0f3 !important;
+}
+body .main-content .total-report-table-card table.mat-mdc-table .mat-mdc-header-cell.mat-column-userComplete {
+    background: #dce9ed !important;
+}
+body .main-content .total-report-table-card table.mat-mdc-table .mat-mdc-cell {
+    padding: 5px 16px !important;
 }

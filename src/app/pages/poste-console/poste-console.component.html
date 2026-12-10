@@ -1,5 +1,5 @@
 <section class="page-head-card poste-page-head">
-  <div><span class="page-eyebrow">CENTRALE OPERATIVA</span><h1>Diagnostica Poste</h1><p>Controlla anomalie, risposte e singole lavorazioni Poste.</p></div>
+  <div><span class="page-eyebrow"><i class="ri-pulse-line"></i> CENTRALE OPERATIVA</span><h1>Diagnostica Poste</h1><p>Controlla anomalie, risposte e singole lavorazioni Poste.</p></div>
   <div class="health-card" [ngClass]="issues.length ? 'has-issues' : 'healthy'"><i [class]="issues.length ? 'ri-alarm-warning-line' : 'ri-shield-check-line'"></i><div><strong>{{ issues.length || 'OK' }}</strong><small>{{ issues.length ? 'anomalie attive' : 'tutto operativo' }}</small></div></div>
 </section>
 

@@ -1,8 +1,7 @@
-import { Component, ViewChild } from '@angular/core';
+import { Component } from '@angular/core';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -47,7 +46,6 @@ export const IT_DATE_FORMATS = {
     MatButtonModule,
     MatSlideToggleModule,
     MatMenuModule,
-    MatPaginatorModule,
     MatTableModule,
     MatCheckboxModule,
     FeathericonsModule,
@@ -106,10 +104,11 @@ export class ReportComponent {
   costoTotale: number = 0;
   get totaleGed(): number { return this.reports.reduce((sum, row) => sum + (Number(row.ged) || 0), 0); }
   get totaleGedPoste(): number { return this.reports.reduce((sum, row) => sum + (Number(row.gedPoste) || 0), 0); }
+  get clientiTotali(): number { return this.reports.length; }
+  get documentiTotali(): number { return this.totaleGed + this.totaleGedPoste; }
+  get costoMedioInvio(): number { return this.totaleInvii > 0 ? this.costoTotale / this.totaleInvii : 0; }
 
   dataSource = new MatTableDataSource<Reports>(this.reports);
-
-  @ViewChild(MatPaginator) paginator!: MatPaginator;
 
   isFiltered: boolean = false;
 
@@ -247,7 +246,6 @@ export class ReportComponent {
       next: (data: Reports[]) => {
         this.reports = data;
         this.dataSource = new MatTableDataSource<Reports>(this.reports);
-        this.dataSource.paginator = this.paginator;
         
         this.firstLoading = false;
 
