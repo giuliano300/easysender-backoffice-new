@@ -1,19 +1,68 @@
-<section class="recovery-hero">
-  <div><span class="eyebrow">RECOVERY POSTE</span><h1>Errori Poste</h1><p>Decidi una volta come gestire un errore. Dalla volta successiva il recupero parte automaticamente.</p></div>
-  <button type="button" class="rules-button" [class.active]="showRules" (click)="showRules = !showRules"><i class="ri-settings-3-line"></i> Regole <span>{{ data?.rules?.length || 0 }}</span></button>
+<section class="recovery-hero page-head-card">
+  <div><span class="eyebrow page-eyebrow"><i class="ri-restart-line"></i> RECOVERY POSTE</span><h1>Errori Poste</h1><p>Decidi una volta come gestire un errore. Dalla volta successiva il recupero parte automaticamente.</p></div>
+  <span class="hero-rules-count"><b>{{ activeRules.length }}</b> regole attive</span>
 </section>
 
 <p class="notice success" *ngIf="message">{{ message }}</p><p class="notice error" *ngIf="error">{{ error }}</p>
 
+<section class="rules-overview">
+  <header><div><span class="eyebrow">REGOLE ATTIVE</span><h2>Comportamenti automatici</h2><p>Queste regole vengono applicate dai container quando riconoscono un errore Poste.</p></div><button type="button" class="new-rule-button" (click)="newRule()"><i class="ri-add-line"></i> Nuova regola</button></header>
+  <div class="empty-state compact" *ngIf="!activeRules.length"><b>Nessuna regola configurata</b><span>Crea la prima regola per automatizzare il recupero.</span></div>
+  <div class="rules-table" *ngIf="activeRules.length">
+    <div class="rules-table-head"><span>Regola</span><span>Errore riconosciuto</span><span>Confronto</span><span>Tentativi</span><span>Stato</span><span>Azioni</span></div>
+    <article class="rule-row" *ngFor="let rule of activeRules">
+      <div class="rule-summary">
+        <b>{{ rule.name }}</b>
+        <span>{{ rule.product || 'Tutti' }} · {{ rule.function || 'Tutte' }}</span>
+      </div>
+      <p>{{ rule.errorPattern }}</p>
+      <span class="rule-value"><i class="ri-search-line"></i>{{ rule.matchMode === 'contains' ? 'Contiene' : 'Testo esatto' }}</span>
+      <span class="rule-value"><i class="ri-loop-right-line"></i>{{ rule.maxAttempts }}</span>
+      <span class="status-pill">Attiva</span>
+      <div class="rule-actions"><button type="button" class="text-action" (click)="duplicate(rule)">Duplica</button><button type="button" class="text-action" (click)="edit(rule)">Modifica</button><button type="button" class="text-action delete-rule" (click)="deleteRule(rule)">Elimina</button></div>
+    </article>
+  </div>
+</section>
+
+<article class="classification-card top-editor" *ngIf="selectedOccurrence || editingRuleId || creatingRule">
+  <header><div><span class="eyebrow">DECISIONE</span><h2>{{ editingRuleId ? 'Modifica la regola' : creatingRule ? 'Crea una nuova regola' : 'Come va gestito questo errore?' }}</h2></div><button type="button" class="icon-close" aria-label="Chiudi" (click)="reset()">×</button></header>
+  <div class="selected-error" *ngIf="selectedOccurrence"><span>{{ selectedOccurrence.product }} · {{ selectedOccurrence.function }}</span><p>{{ selectedOccurrence.errorMessage }}</p></div>
+  <div class="simple-form">
+    <label><span>Tipo di errore</span><select [(ngModel)]="form.classification"><option value="temporary">Temporaneo: riprova</option><option value="final">Definitivo Poste</option><option value="customer">Errore del cliente</option></select></label>
+    <label><span>Azione automatica</span><select [(ngModel)]="form.recoveryAction"><option value="retry_same_step">Riprova lo stesso passaggio</option><option value="restart_from_step">Riparti da un passaggio</option><option value="restart_workflow">Rifai tutta la procedura</option><option value="final_error">Segna come errore finale</option></select></label>
+    <label><span>Valida per</span><select [ngModel]="form.function" (ngModelChange)="onFunctionChanged($event)"><option *ngFor="let value of functions" [value]="value">{{ value === '*' ? 'Tutte le funzioni' : value }}</option></select></label>
+    <label><span>Tentativi</span><select [(ngModel)]="form.maxAttempts"><option [ngValue]="1">1 tentativo</option><option [ngValue]="2">2 tentativi</option><option [ngValue]="3">3 tentativi</option></select></label>
+    <label *ngIf="needsRestartState()"><span>Stato di ripartenza</span><select [(ngModel)]="form.restartState"><option [ngValue]="null">Seleziona lo stato</option><option *ngFor="let state of restartStates" [ngValue]="state.value">{{ state.label }}</option></select></label>
+    <div class="product-picker"><span>Prodotti <small>{{ selectedProducts.length ? selectedProducts.length + ' selezionati' : 'seleziona almeno un prodotto' }}</small></span><div><button type="button" *ngFor="let product of products" [class.selected]="isProductSelected(product)" (click)="toggleProduct(product)">{{ product }}<i *ngIf="isProductSelected(product)" class="ri-check-line"></i></button></div></div>
+    <label class="duplicate-check" *ngIf="needsRestartState()">
+      <input type="checkbox" [(ngModel)]="form.requiresVerification">
+      <span class="duplicate-toggle" aria-hidden="true"></span>
+      <span class="duplicate-copy"><b>Controllo antidoppione</b><small>Richiedi una conferma prima di ripetere l’operazione.</small></span>
+      <i class="ri-shield-check-line" aria-hidden="true"></i>
+    </label>
+  </div>
+  <button type="button" class="advanced-toggle" (click)="showAdvanced = !showAdvanced"><i [class]="showAdvanced ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'"></i>{{ showAdvanced ? 'Nascondi opzioni avanzate' : 'Opzioni avanzate' }}</button>
+  <div class="advanced-form" *ngIf="showAdvanced">
+    <label class="wide"><span>Nome regola</span><input [(ngModel)]="form.name"></label>
+    <label><span>Confronto</span><select [(ngModel)]="form.matchMode"><option value="exact">Testo esatto</option><option value="contains">Contiene</option></select></label>
+    <label *ngIf="form.recoveryAction === 'restart_from_step' || form.recoveryAction === 'restart_workflow'"><span>Riparti da</span><select [(ngModel)]="form.restartFunction"><option [ngValue]="null">Seleziona</option><option *ngFor="let value of functions.slice(1)" [value]="value">{{ value }}</option></select></label>
+    <label><span>Attesa prima del tentativo</span><input type="number" min="0" max="86400" [(ngModel)]="form.delaySeconds"></label>
+    <label class="wide"><span>Errore riconosciuto</span><textarea rows="2" [(ngModel)]="form.errorPattern"></textarea></label>
+    <label class="check wide"><input type="checkbox" [(ngModel)]="form.allowsRiskyReplay"><span>Autorizza il replay degli step rischiosi dopo verifica</span></label>
+  </div>
+  <div class="safety-note"><i class="ri-shield-check-line"></i><span>Conferma ROL/LOL e Invio COL/AGOL/MOL/VOL richiedono sempre una verifica prima del replay.</span></div>
+  <footer><button type="button" class="save-button" [disabled]="saving || !form.name || !form.errorPattern || !selectedProducts.length || (needsRestartState() && form.restartState == null)" (click)="save()">{{ saving ? 'Salvataggio…' : selectedOccurrence ? 'Salva e applica' : 'Salva regola' }}</button></footer>
+</article>
+
 <nav class="queue-nav" aria-label="Sezioni errori Poste">
-  <button type="button" [class.active]="activeView === 'unclassified'" (click)="selectView('unclassified')"><span class="nav-icon inbox"><i class="ri-inbox-line"></i></span><span><b>Da decidere</b><small>Nuovi errori da classificare</small></span><strong>{{ unclassified.length }}</strong></button>
-  <button type="button" [class.active]="activeView === 'active'" (click)="selectView('active')"><span class="nav-icon active"><i class="ri-loader-4-line"></i></span><span><b>In gestione</b><small>Tentativi e verifiche in corso</small></span><strong>{{ activeJobs.length }}</strong></button>
-  <button type="button" [class.active]="activeView === 'final'" (click)="selectView('final')"><span class="nav-icon final"><i class="ri-error-warning-line"></i></span><span><b>Errori finali</b><small>Recupero non riuscito</small></span><strong>{{ finalErrors.length }}</strong></button>
-  <button type="button" [class.active]="activeView === 'history'" (click)="selectView('history')"><span class="nav-icon history"><i class="ri-history-line"></i></span><span><b>Storico</b><small>Decisioni ed esiti recenti</small></span><strong>{{ recentClassified.length }}</strong></button>
+  <button type="button" [class.active]="activeView === 'unclassified'" (click)="selectView('unclassified')"><span class="nav-icon inbox"><i class="ri-inbox-line"></i></span><span><b>Da gestire</b><small>Errori nuovi: scegli cosa fare</small></span><strong>{{ unclassified.length }}</strong></button>
+  <button type="button" [class.active]="activeView === 'active'" (click)="selectView('active')"><span class="nav-icon active"><i class="ri-loader-4-line"></i></span><span><b>Recuperi in corso</b><small>Retry e verifiche ancora attivi</small></span><strong>{{ activeJobs.length }}</strong></button>
+  <button type="button" [class.active]="activeView === 'final'" (click)="selectView('final')"><span class="nav-icon final"><i class="ri-error-warning-line"></i></span><span><b>Non risolti</b><small>Tentativi esauriti o bloccati</small></span><strong>{{ finalErrors.length }}</strong></button>
+  <button type="button" [class.active]="activeView === 'history'" (click)="selectView('history')"><span class="nav-icon history"><i class="ri-checkbox-circle-line"></i></span><span><b>Risolti</b><small>Recuperati con una regola</small></span><strong>{{ recentClassified.length }}</strong></button>
 </nav>
 
 <section class="workspace" *ngIf="activeView === 'unclassified'">
-  <header class="workspace-head"><div><span class="eyebrow">DA DECIDERE</span><h2>Nuovi errori</h2><p>Scegli “Gestisci” per creare il comportamento automatico oppure escludi subito un normale errore cliente.</p></div><span class="total-pill">{{ unclassified.length }} errori</span></header>
+  <header class="workspace-head"><div><span class="eyebrow">DA GESTIRE</span><h2>Errori nuovi</h2><p>Apri un errore per scegliere il recupero oppure escludilo se dipende dai dati del cliente.</p></div><span class="total-pill">{{ unclassified.length }} errori</span></header>
   <div class="empty-state" *ngIf="!unclassified.length"><i class="ri-checkbox-circle-line"></i><b>Nessun errore da classificare</b><span>Non ci sono nuove decisioni da prendere.</span></div>
   <div class="decision-list" *ngIf="unclassified.length">
     <article class="decision-row" *ngFor="let row of unclassified" [class.selected]="selectedOccurrence?.id === row.id">
@@ -23,33 +72,10 @@
     </article>
   </div>
 
-  <article class="classification-card" *ngIf="selectedOccurrence || editingRuleId">
-    <header><div><span class="eyebrow">DECISIONE</span><h2>{{ editingRuleId ? 'Modifica la regola' : 'Come va gestito questo errore?' }}</h2></div><button type="button" class="icon-close" aria-label="Chiudi" (click)="reset()">×</button></header>
-    <div class="selected-error" *ngIf="selectedOccurrence"><span>{{ selectedOccurrence.product }} · {{ selectedOccurrence.function }}</span><p>{{ selectedOccurrence.errorMessage }}</p></div>
-    <div class="simple-form">
-      <label><span>Tipo di errore</span><select [(ngModel)]="form.classification"><option value="temporary">Temporaneo: riprova</option><option value="final">Definitivo Poste</option><option value="customer">Errore del cliente</option></select></label>
-      <label><span>Azione automatica</span><select [(ngModel)]="form.recoveryAction"><option value="retry_same_step">Riprova lo stesso passaggio</option><option value="restart_from_step">Riparti da un passaggio</option><option value="restart_workflow">Rifai tutta la procedura</option><option value="final_error">Segna come errore finale</option></select></label>
-      <label><span>Valida per</span><select [(ngModel)]="form.function"><option *ngFor="let value of functions" [value]="value">{{ value === '*' ? 'Tutte le funzioni' : value }}</option></select></label>
-      <label><span>Tentativi</span><select [(ngModel)]="form.maxAttempts"><option [ngValue]="1">1 tentativo</option><option [ngValue]="2">2 tentativi</option><option [ngValue]="3">3 tentativi</option></select></label>
-    </div>
-    <button type="button" class="advanced-toggle" (click)="showAdvanced = !showAdvanced"><i [class]="showAdvanced ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'"></i>{{ showAdvanced ? 'Nascondi opzioni avanzate' : 'Opzioni avanzate' }}</button>
-    <div class="advanced-form" *ngIf="showAdvanced">
-      <label class="wide"><span>Nome regola</span><input [(ngModel)]="form.name"></label>
-      <label><span>Prodotto</span><select [(ngModel)]="form.product"><option *ngFor="let value of products" [value]="value">{{ value === '*' ? 'Tutti' : value }}</option></select></label>
-      <label><span>Confronto</span><select [(ngModel)]="form.matchMode"><option value="exact">Testo esatto</option><option value="contains">Contiene</option></select></label>
-      <label *ngIf="form.recoveryAction === 'restart_from_step' || form.recoveryAction === 'restart_workflow'"><span>Riparti da</span><select [(ngModel)]="form.restartFunction"><option [ngValue]="null">Seleziona</option><option *ngFor="let value of functions.slice(1)" [value]="value">{{ value }}</option></select></label>
-      <label><span>Attesa prima del tentativo</span><input type="number" min="0" max="86400" [(ngModel)]="form.delaySeconds"></label>
-      <label class="wide"><span>Errore riconosciuto</span><textarea rows="2" [(ngModel)]="form.errorPattern"></textarea></label>
-      <label class="check wide"><input type="checkbox" [(ngModel)]="form.requiresVerification"><span>Richiedi sempre una verifica manuale</span></label>
-      <label class="check wide"><input type="checkbox" [(ngModel)]="form.allowsRiskyReplay"><span>Autorizza il replay degli step rischiosi dopo verifica</span></label>
-    </div>
-    <div class="safety-note"><i class="ri-shield-check-line"></i><span>Conferma ROL/LOL e Invio COL/AGOL/MOL/VOL richiedono sempre una verifica prima del replay.</span></div>
-    <footer><button type="button" class="save-button" [disabled]="saving || !form.name || !form.errorPattern" (click)="save()">{{ saving ? 'Salvataggio…' : 'Salva e applica' }}</button></footer>
-  </article>
 </section>
 
 <section class="workspace" *ngIf="activeView === 'active'">
-  <header class="workspace-head"><div><span class="eyebrow">IN GESTIONE</span><h2>Recuperi in corso</h2><p>Qui vedi cosa sta facendo il sistema e quando serve una tua verifica.</p></div><span class="total-pill warning">{{ activeJobs.length }} attivi</span></header>
+  <header class="workspace-head"><div><span class="eyebrow">RECUPERI IN CORSO</span><h2>Tentativi attivi</h2><p>Retry automatici e operazioni ferme in attesa di verifica.</p></div><span class="total-pill warning">{{ activeJobs.length }} attivi</span></header>
   <div class="empty-state" *ngIf="!activeJobs.length"><i class="ri-checkbox-circle-line"></i><b>Nessun recupero in corso</b><span>Tutti i tentativi sono conclusi.</span></div>
   <article class="job-row" *ngFor="let job of activeJobs" [class.needs-check]="job.status === 'verification_required'">
     <span class="job-state"><i [class]="job.status === 'verification_required' ? 'ri-shield-keyhole-line' : 'ri-loader-4-line'"></i></span>
@@ -60,20 +86,15 @@
 </section>
 
 <section class="workspace" *ngIf="activeView === 'final'">
-  <header class="workspace-head danger-head"><div><span class="eyebrow">ERRORI FINALI</span><h2>Recupero non riuscito</h2><p>Questi invii hanno esaurito i tentativi oppure hanno fallito dopo il reinvio automatico.</p></div><span class="total-pill danger">{{ finalErrors.length }} finali</span></header>
+  <header class="workspace-head danger-head"><div><span class="eyebrow">NON RISOLTI</span><h2>Serve un intervento</h2><p>Questi invii hanno esaurito i tentativi o non possono proseguire automaticamente.</p></div><span class="total-pill danger">{{ finalErrors.length }} errori</span></header>
   <div class="empty-state" *ngIf="!finalErrors.length"><i class="ri-checkbox-circle-line"></i><b>Nessun errore finale</b><span>Non ci sono invii che richiedono un intervento.</span></div>
   <article class="final-row" *ngFor="let row of finalErrors"><span class="final-icon"><i class="ri-error-warning-line"></i></span><div><b>{{ row.product }} · {{ row.function }}</b><span>Destinatario #{{ row.recipientId }} · {{ row.occurredAt | date:'dd/MM/yyyy HH:mm' }}</span><p>{{ row.errorMessage }}</p></div><span class="status-pill danger">Errore finale</span><div class="final-actions"><button *ngIf="row.status === 'unclassified'" type="button" class="manage-button" (click)="activeView = 'unclassified'; classify(row)">Crea regola</button><button type="button" class="customer-button" (click)="markCustomerError(row)">È un errore cliente</button></div></article>
 </section>
 
 <section class="workspace history-workspace" *ngIf="activeView === 'history'">
-  <header class="workspace-head"><div><span class="eyebrow">STORICO</span><h2>Decisioni ed esiti recenti</h2><p>Ultime classificazioni concluse, senza confonderle con il lavoro ancora aperto.</p></div><span class="total-pill">{{ recentClassified.length }} registrati</span></header>
-  <div class="empty-state" *ngIf="!recentClassified.length"><i class="ri-history-line"></i><b>Storico vuoto</b><span>Le operazioni concluse appariranno qui.</span></div>
-  <div class="history-table" *ngIf="recentClassified.length"><div class="history-table-head"><span>Operazione</span><span>Destinatario</span><span>Errore</span><span>Esito</span><span></span></div><article class="history-row" *ngFor="let row of pagedRecentClassified"><div class="history-operation"><span class="product-token">{{ row.product }}</span><b>{{ row.function }}</b></div><div class="history-meta"><b>#{{ row.recipientId }}</b><span>{{ row.occurredAt | date:'dd/MM/yyyy HH:mm' }}</span></div><p>{{ row.errorMessage }}</p><span class="status-pill" [ngClass]="historyStatusClass(row.status)">{{ statusLabel(row.status) }}</span><button *ngIf="row.status !== 'customer_error'" type="button" class="text-action" (click)="markCustomerError(row)">Segna cliente</button></article></div>
+  <header class="workspace-head"><div><span class="eyebrow">RISOLTI</span><h2>Recuperati con una regola</h2><p>Qui compaiono solo gli errori risolti automaticamente da una regola. Gli errori cliente vengono esclusi.</p></div><span class="total-pill">{{ recentClassified.length }} risolti</span></header>
+  <div class="empty-state" *ngIf="!recentClassified.length"><i class="ri-checkbox-circle-line"></i><b>Nessun errore risolto</b><span>I recuperi completati tramite regola appariranno qui.</span></div>
+  <div class="history-table" *ngIf="recentClassified.length"><div class="history-table-head"><span>Operazione</span><span>Destinatario</span><span>Errore</span><span>Esito</span><span></span></div><article class="history-row" *ngFor="let row of pagedRecentClassified"><div class="history-operation"><span class="product-token">{{ row.product }}</span><b>{{ row.function }}</b></div><div class="history-meta"><b>#{{ row.recipientId }}</b><span>{{ row.occurredAt | date:'dd/MM/yyyy HH:mm' }}</span></div><p>{{ row.errorMessage }}</p><span class="status-pill" [ngClass]="historyStatusClass(row.status)">{{ statusLabel(row.status) }}</span><button type="button" class="text-action" (click)="markCustomerError(row)">Segna cliente</button></article></div>
   <nav class="pagination" *ngIf="recentClassified.length > historyPageSize"><span><b>{{ historyRangeStart }}–{{ historyRangeEnd }}</b> di {{ recentClassified.length }}</span><div><button [disabled]="historyPage === 1" (click)="goToHistoryPage(historyPage - 1)">‹</button><button *ngFor="let page of historyPages" [class.active]="page === historyPage" (click)="goToHistoryPage(page)">{{ page }}</button><button [disabled]="historyPage === historyPageCount" (click)="goToHistoryPage(historyPage + 1)">›</button></div></nav>
 </section>
 
-<section class="rules-drawer" *ngIf="showRules">
-  <header><div><span class="eyebrow">IMPOSTAZIONI</span><h2>Regole automatiche</h2><p>Questa parte serve solo per modificare comportamenti già configurati.</p></div><button type="button" class="icon-close" (click)="showRules = false">×</button></header>
-  <div class="empty-state compact" *ngIf="!data?.rules?.length"><b>Nessuna regola configurata</b></div>
-  <article class="rule-row" *ngFor="let rule of data?.rules"><div><b>{{ rule.name }}</b><span>{{ rule.product || 'Tutti' }} · {{ rule.function || 'Tutte' }}</span></div><p>{{ rule.errorPattern }}</p><span class="status-pill" [class.is-neutral]="!rule.isActive">{{ rule.isActive ? 'Attiva' : 'Disattivata' }}</span><button type="button" class="text-action" (click)="activeView = 'unclassified'; edit(rule)">Modifica</button></article>
-</section>

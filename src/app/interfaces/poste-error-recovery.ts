@@ -2,7 +2,8 @@ export interface PosteErrorRule {
   id: number; name: string; product?: string | null; function?: string | null; errorCode?: string | null;
   errorPattern: string; matchMode: 'exact' | 'contains'; classification: 'temporary' | 'final' | 'customer';
   recoveryAction: 'retry_same_step' | 'restart_from_step' | 'restart_workflow' | 'final_error';
-  restartFunction?: string | null; maxAttempts: number; delaySeconds: number; requiresVerification: boolean;
+  restartFunction?: string | null; restartState?: number | null; finalState: number;
+  maxAttempts: number; delaySeconds: number; requiresVerification: boolean;
   allowsRiskyReplay: boolean; isActive: boolean; updatedAt: string; updatedBy: string;
 }
 export interface PosteErrorOccurrence {
@@ -11,7 +12,7 @@ export interface PosteErrorOccurrence {
 }
 export interface PosteRecoveryJob {
   id: string; occurrenceId: number; ruleId: number; recipientId: number; product: string;
-  failedFunction: string; recoveryAction: string; restartFunction: string; status: string;
+  failedFunction: string; recoveryAction: string; restartFunction: string; restartState: number; status: string;
   attemptNumber: number; maxAttempts: number; requiresVerification: boolean; verificationStatus: string;
   verificationNote?: string | null; createdAt: string; notBefore: string; error?: string | null;
 }
