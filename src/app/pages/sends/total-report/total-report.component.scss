@@ -525,7 +525,7 @@ button.filter {
     height: calc(100vh - 350px);
     min-height: 360px;
     max-height: 620px;
-    overflow-x: hidden;
+    overflow-x: auto;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
@@ -601,12 +601,26 @@ button.filter {
 .total-footer-cost { min-width: 170px; padding-right: 4px; }
 .total-footer-cost strong { color: #237b68; }
 .total-footer-cost strong span { font-size: 12px; font-weight: 700; }
+.mobile-report-list,.mobile-report-empty { display: none; }
 
 @media (max-width: 760px) {
+    .total-report-table-card .table-responsive { display: none; }
+    .mobile-report-list { display: grid; gap: 10px; padding: 12px; background: #f5f8f9; }
+    .mobile-report-card { overflow: hidden; border: 1px solid #d9e4e7; border-radius: 10px; background: #fff; box-shadow: 0 4px 12px rgba(31,59,68,.05); }
+    .mobile-report-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 13px 14px; border-bottom: 1px solid #e4ebed; background: linear-gradient(110deg,#f5fafb,#fff); }
+    .mobile-report-card header div { min-width: 0; }.mobile-report-card header small { color: #63808a; font-size: 8px; font-weight: 800; letter-spacing: .1em; }
+    .mobile-report-card h3 { margin: 3px 0 0; color: #203d47; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+    .mobile-report-card header>span { flex: 0 0 auto; padding: 6px 9px; border-radius: 14px; background: #e8f4f7; color: #2b7186; font-size: 9px; white-space: nowrap; }.mobile-report-card header>span b { font-size: 12px; }
+    .mobile-product-grid { display: grid; gap: 8px; padding: 10px; }
+    .mobile-product-grid>div { display: grid; grid-template-columns: 48px 1fr 1.35fr; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid #e1e9eb; border-radius: 8px; background: #fbfcfc; }
+    .mobile-product-grid>div>b { color: #286f85; font-size: 10px; }.mobile-product-grid span { color: #203d47; font-size: 11px; font-weight: 700; }
+    .mobile-product-grid span small { display: block; margin-bottom: 2px; color: #7a8b91; font-size: 7px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+    .mobile-report-empty { display: block; padding: 42px 16px; color: var(--manager-muted); text-align: center; }
     .total-report-footer { align-items: flex-start; flex-direction: column; }
-    .total-footer-metrics { width: 100%; }
-    .total-footer-metric { flex: 1; padding: 9px 14px; border-top: 1px solid #cbdde1; border-left: 0; }
-    .total-footer-metric + .total-footer-metric { border-left: 1px solid #cbdde1; }
+    .total-footer-metrics { display: grid; width: 100%; height: auto; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .total-footer-metric,.total-footer-cost { min-width: 0; height: auto; padding: 9px 12px; border-top: 1px solid #cbdde1; border-left: 0; }
+    .total-footer-metric:nth-child(even) { border-left: 1px solid #cbdde1; }
+    .total-report-table-card .table-responsive { height: auto; min-height: 280px; max-height: none; }
 }
 
 .ewt-margin-card {
@@ -644,7 +658,7 @@ button.filter {
 .ewt-margin-feedback { margin: 10px 18px 0; padding: 9px 11px; border-radius: 7px; font-size: 10px; }
 .ewt-margin-feedback.success { color: #216a50; background: #e8f6ef; }
 .ewt-margin-feedback.error { color: #a43b35; background: #fff0ef; }
-.ewt-margin-table { padding: 0 18px 14px; transition: opacity .2s ease; }
+.ewt-margin-table { box-sizing: border-box; max-width: 100%; padding: 0 18px 14px; transition: opacity .2s ease; }
 .ewt-margin-table.loading { opacity: .55; pointer-events: none; }
 .ewt-margin-row {
     display: grid;
@@ -669,12 +683,19 @@ button.filter {
 .ewt-save { padding: 0 10px; color: #fff; background: #2f718c; }
 .ewt-delete { width: 31px; color: #a84640; background: #fbeceb; }
 
-@media (max-width: 1250px) {
+@media (min-width: 681px) and (max-width: 1250px) {
     .report-kpis { grid-template-columns: repeat(3, 1fr); }
     .ewt-margin-table { overflow-x: auto; }
     .ewt-margin-row { min-width: 900px; }
+    ::ng-deep .total-report-table-card table { min-width: 1500px !important; table-layout: auto; }
+    ::ng-deep .total-report-table-card .mat-column-userComplete { width: 220px; min-width: 220px; }
 }
 @media (max-width: 680px) {
+    .report-kpis { grid-template-columns: 1fr; }
+    .report-filter-card .filter-body { padding: 12px; }
     .ewt-margin-head { align-items: flex-start; flex-direction: column; }
+    .ewt-margin-summary-actions { width: 100%; }
     .ewt-margin-total { width: 100%; }
+    .ewt-margin-table { overflow-x: auto; padding: 0 12px 12px; }
+    .ewt-margin-row { min-width: 900px; }
 }

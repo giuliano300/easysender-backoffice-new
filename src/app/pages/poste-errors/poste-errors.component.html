@@ -8,9 +8,17 @@
 <section class="rules-overview">
   <header><div><span class="eyebrow">REGOLE ATTIVE</span><h2>Comportamenti automatici</h2><p>Queste regole vengono applicate dai container quando riconoscono un errore Poste.</p></div><button type="button" class="new-rule-button" (click)="newRule()"><i class="ri-add-line"></i> Nuova regola</button></header>
   <div class="empty-state compact" *ngIf="!activeRules.length"><b>Nessuna regola configurata</b><span>Crea la prima regola per automatizzare il recupero.</span></div>
-  <div class="rules-table" *ngIf="activeRules.length">
+  <div class="rules-filters" *ngIf="activeRules.length">
+    <label class="rule-search"><span>Cerca</span><div><i class="ri-search-line"></i><input [(ngModel)]="ruleSearch" placeholder="Nome, errore o codice"></div></label>
+    <label><span>Prodotto</span><select [(ngModel)]="ruleProductFilter"><option value="*">Tutti i prodotti</option><option *ngFor="let product of products" [value]="product">{{ product }}</option></select></label>
+    <label><span>Funzione</span><select [(ngModel)]="ruleFunctionFilter"><option value="*">Tutte le funzioni</option><option *ngFor="let value of functions.slice(1)" [value]="value">{{ value }}</option></select></label>
+    <button type="button" class="clear-rule-filters" [disabled]="!hasRuleFilters" (click)="clearRuleFilters()"><i class="ri-filter-off-line"></i> Azzera</button>
+    <span class="rule-filter-count"><b>{{ filteredActiveRules.length }}</b> di {{ activeRules.length }}</span>
+  </div>
+  <div class="empty-state compact" *ngIf="activeRules.length && !filteredActiveRules.length"><b>Nessuna regola trovata</b><span>Modifica o azzera i filtri.</span></div>
+  <div class="rules-table" *ngIf="filteredActiveRules.length">
     <div class="rules-table-head"><span>Regola</span><span>Errore riconosciuto</span><span>Confronto</span><span>Tentativi</span><span>Stato</span><span>Azioni</span></div>
-    <article class="rule-row" *ngFor="let rule of activeRules">
+    <article class="rule-row" *ngFor="let rule of filteredActiveRules">
       <div class="rule-summary">
         <b>{{ rule.name }}</b>
         <span>{{ rule.product || 'Tutti' }} · {{ rule.function || 'Tutte' }}</span>
@@ -24,7 +32,7 @@
   </div>
 </section>
 
-<article class="classification-card top-editor" *ngIf="selectedOccurrence || editingRuleId || creatingRule">
+<article #ruleEditor class="classification-card top-editor" *ngIf="selectedOccurrence || editingRuleId || creatingRule">
   <header><div><span class="eyebrow">DECISIONE</span><h2>{{ editingRuleId ? 'Modifica la regola' : creatingRule ? 'Crea una nuova regola' : 'Come va gestito questo errore?' }}</h2></div><button type="button" class="icon-close" aria-label="Chiudi" (click)="reset()">×</button></header>
   <div class="selected-error" *ngIf="selectedOccurrence"><span>{{ selectedOccurrence.product }} · {{ selectedOccurrence.function }}</span><p>{{ selectedOccurrence.errorMessage }}</p></div>
   <div class="simple-form">

@@ -31,9 +31,8 @@
         </summary>
         <div class="filter-body">
         <form [formGroup]="form">
-            <div class="container">
-                <div class="row">
-                    <div class="col-lg-3">
+            <div class="report-filter-grid">
+                    <div class="filter-field">
                         <div class="input-wrapper position-relative">
                             <mat-form-field appearance="fill">
                                 <mat-label>Intervallo date</mat-label>
@@ -47,7 +46,7 @@
                             </mat-form-field>                        
                         </div>
                     </div>                    
-                    <div class="col-lg-2">
+                    <div class="filter-field">
                         <div class="input-wrapper position-relative">
                             <mat-form-field appearance="fill">
                                 <mat-label>Tipo spedizione</mat-label>
@@ -60,7 +59,7 @@
                             </mat-form-field>                        
                         </div>
                     </div>                    
-                    <div class="col-lg-2">
+                    <div class="filter-field">
                         <div class="input-wrapper position-relative">
                             <mat-form-field appearance="fill">
                                 <mat-label>Utente</mat-label>
@@ -73,17 +72,14 @@
                             </mat-form-field>                        
                         </div>
                     </div>                    
-                    <div class="col-lg-1">
+                    <div class="filter-actions">
                          <button mat-button class="filter" type="submit" [disabled]="form.invalid" (click)="onSubmit()">
                             Filtra
                         </button>
-                    </div>
-                    <div class="col-lg-1">
                          <button mat-button class="filterRemove" type="submit" [disabled]="!isFiltered" (click)="filterRemove()">
                             Rimuovi
                         </button>
                     </div>
-                </div>
             </div>
         </form>
         </div>
@@ -190,6 +186,20 @@
 
                 </table>
             </div>
+            <div class="mobile-report-list" *ngIf="reports.length">
+                <article class="mobile-report-card" *ngFor="let element of reports">
+                    <header>
+                        <div><small>CLIENTE</small><h3>{{ element.userComplete }}</h3></div>
+                        <span><b>{{ element.sends | number }}</b> invii</span>
+                    </header>
+                    <div class="mobile-report-metrics">
+                        <div><small>GED</small><strong>{{ element.ged | number }}</strong></div>
+                        <div><small>GED POSTE</small><strong>{{ element.gedPoste | number }}</strong></div>
+                        <div class="mobile-report-cost"><small>PREZZO TOTALE</small><strong>{{ element.price | number:'1.2-2' }} €</strong></div>
+                    </div>
+                </article>
+            </div>
+            <div class="mobile-report-empty" *ngIf="!firstLoading && !reports.length">Nessun invio disponibile</div>
             <div class="report-grand-total total-report-footer" *ngIf="!firstLoading">
                 <div class="total-footer-label">
                     <span class="total-footer-icon"><i class="ri-calculator-line"></i></span>

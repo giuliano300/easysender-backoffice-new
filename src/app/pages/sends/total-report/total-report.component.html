@@ -76,9 +76,8 @@
         </summary>
         <div class="filter-body">
         <form [formGroup]="form">
-            <div class="container">
-                <div class="row">
-                    <div class="col-lg-4">
+            <div class="report-filter-grid total-filter-grid">
+                    <div class="filter-field">
                         <div class="input-wrapper position-relative">
                             <mat-form-field appearance="fill">
                                 <mat-label>Intervallo date</mat-label>
@@ -92,7 +91,7 @@
                             </mat-form-field>                        
                         </div>
                     </div>                    
-                    <div class="col-lg-2">
+                    <div class="filter-field">
                         <div class="input-wrapper position-relative">
                             <mat-form-field appearance="fill">
                                 <mat-label>Utente</mat-label>
@@ -105,17 +104,14 @@
                             </mat-form-field>                        
                         </div>
                     </div>                    
-                    <div class="col-lg-1">
+                    <div class="filter-actions">
                          <button mat-button class="filter" type="submit" [disabled]="form.invalid" (click)="onSubmit()">
                             Filtra
                         </button>
-                    </div>
-                    <div class="col-lg-1">
                          <button mat-button class="filterRemove" type="submit" [disabled]="!isFiltered" (click)="filterRemove()">
                             Rimuovi
                         </button>
                     </div>
-                </div>
             </div>
         </form>
         </div>
@@ -356,6 +352,24 @@
 
                 </table>
             </div>
+            <div class="mobile-report-list" *ngIf="reports.length">
+                <article class="mobile-report-card total-mobile-card" *ngFor="let element of reports">
+                    <header>
+                        <div><small>CLIENTE</small><h3>{{ element.userComplete }}</h3></div>
+                        <span><b>{{ element.sends | number }}</b> invii</span>
+                    </header>
+                    <div class="mobile-product-grid">
+                        <div *ngIf="element.rol || element.rolPrice"><b>ROL</b><span><small>Invii</small>{{ element.rol | number }}</span><span><small>Costo</small>{{ element.rolPrice | number:'1.2-2' }} €</span></div>
+                        <div *ngIf="element.lol || element.lolPrice"><b>LOL</b><span><small>Invii</small>{{ element.lol | number }}</span><span><small>Costo</small>{{ element.lolPrice | number:'1.2-2' }} €</span></div>
+                        <div *ngIf="element.tol || element.tolPrice"><b>TOL</b><span><small>Invii</small>{{ element.tol | number }}</span><span><small>Costo</small>{{ element.tolPrice | number:'1.2-2' }} €</span></div>
+                        <div *ngIf="element.mol || element.molPrice"><b>MOL</b><span><small>Invii</small>{{ element.mol | number }}</span><span><small>Costo</small>{{ element.molPrice | number:'1.2-2' }} €</span></div>
+                        <div *ngIf="element.col || element.colPrice"><b>COL</b><span><small>Invii</small>{{ element.col | number }}</span><span><small>Costo</small>{{ element.colPrice | number:'1.2-2' }} €</span></div>
+                        <div *ngIf="element.vol || element.volPrice"><b>VOL</b><span><small>Invii</small>{{ element.vol | number }}</span><span><small>Costo</small>{{ element.volPrice | number:'1.2-2' }} €</span></div>
+                        <div *ngIf="element.agol || element.agolPrice"><b>AGOL</b><span><small>Invii</small>{{ element.agol | number }}</span><span><small>Costo</small>{{ element.agolPrice | number:'1.2-2' }} €</span></div>
+                    </div>
+                </article>
+            </div>
+            <div class="mobile-report-empty" *ngIf="!firstLoading && !reports.length">Nessun invio disponibile</div>
             <div class="report-grand-total total-report-footer" *ngIf="!firstLoading">
                 <div class="total-footer-label">
                     <span class="total-footer-icon"><i class="ri-calculator-line"></i></span>

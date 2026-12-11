@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { forkJoin } from 'rxjs';
@@ -12,11 +12,14 @@ import { PosteErrorRecoveryService } from '../../services/poste-error-recovery.s
   templateUrl: './poste-errors.component.html', styleUrl: './poste-errors.component.scss'
 })
 export class PosteErrorsComponent implements OnInit, OnDestroy {
+  @ViewChild('ruleEditor') private ruleEditor?: ElementRef<HTMLElement>;
+
   data?: PosteErrorRecoveryDashboard; loading = true; saving = false; error = ''; message = '';
   selectedOccurrence?: PosteErrorOccurrence; editingRuleId?: number; creatingRule = false;
   selectedProducts: string[] = []; private editingOriginalProduct?: string;
   verificationNotes: Record<string, string> = {};
   readonly excludingIds = new Set<number>();
+  ruleSearch = ''; ruleProductFilter = '*'; ruleFunctionFilter = '*';
   activeView: 'unclassified' | 'active' | 'final' | 'history' = 'unclassified';
   showAdvanced = false;
   readonly historyPageSize = 10;
@@ -61,6 +64,19 @@ export class PosteErrorsComponent implements OnInit, OnDestroy {
   get historyRangeEnd(): number { return Math.min(this.historyPage * this.historyPageSize, this.recentClassified.length); }
   get verificationJobs(): PosteRecoveryJob[] { return this.data?.jobs.filter(x => x.status === 'verification_required') ?? []; }
   get activeRules(): PosteErrorRule[] { return this.data?.rules.filter(x => x.isActive) ?? []; }
+  get filteredActiveRules(): PosteErrorRule[] {
+    const search = this.ruleSearch.trim().toLocaleLowerCase();
+    return this.activeRules.filter(rule => {
+      const productMatches = this.ruleProductFilter === '*' || (rule.product ?? '*') === this.ruleProductFilter;
+      const functionMatches = this.ruleFunctionFilter === '*' || (rule.function ?? '*') === this.ruleFunctionFilter;
+      const searchMatches = !search || [rule.name, rule.product, rule.function, rule.errorCode, rule.errorPattern]
+        .some(value => value?.toLocaleLowerCase().includes(search));
+      return productMatches && functionMatches && searchMatches;
+    });
+  }
+  get hasRuleFilters(): boolean {
+    return !!this.ruleSearch.trim() || this.ruleProductFilter !== '*' || this.ruleFunctionFilter !== '*';
+  }
 
   load(silent = false): void {
     if (!silent) this.loading = true;
@@ -80,6 +96,7 @@ export class PosteErrorsComponent implements OnInit, OnDestroy {
     this.form = { ...this.emptyRule(), name: `${row.product} · ${row.function} · ${row.errorMessage.slice(0, 60)}`,
       product: row.product, function: row.function, errorCode: row.errorCode ?? null, errorPattern: row.errorMessage,
       restartState: this.suggestedRestartState(row.product, row.function) };
+    this.revealRuleEditor();
   }
   save(): void {
     if (this.saving) return;
@@ -131,36 +148,65 @@ export class PosteErrorsComponent implements OnInit, OnDestroy {
       restartState: rule.restartState, finalState: 7, maxAttempts: rule.maxAttempts,
       delaySeconds: rule.delaySeconds, requiresVerification: rule.requiresVerification,
       allowsRiskyReplay: rule.allowsRiskyReplay, isActive: rule.isActive };
+    this.revealRuleEditor();
   }
   newRule(): void {
     this.selectedOccurrence = undefined; this.editingRuleId = undefined; this.creatingRule = true;
     this.selectedProducts = []; this.editingOriginalProduct = undefined;
     this.message = ''; this.error = ''; this.showAdvanced = true;
     this.activeView = 'unclassified'; this.form = this.emptyRule();
+    this.revealRuleEditor();
   }
   duplicate(rule: PosteErrorRule): void {
-    this.selectedOccurrence = undefined; this.editingRuleId = undefined; this.creatingRule = true;
-    this.selectedProducts = rule.product ? [rule.product] : [...this.products];
-    this.editingOriginalProduct = undefined; this.message = ''; this.error = '';
-    this.showAdvanced = true; this.activeView = 'unclassified';
-    this.form = { name: `${rule.name} - copia`, product: rule.product || '*', function: rule.function || '*',
-      errorCode: rule.errorCode, errorPattern: rule.errorPattern, matchMode: rule.matchMode,
-      classification: rule.classification, recoveryAction: rule.recoveryAction,
-      restartFunction: rule.restartFunction, restartState: rule.restartState, finalState: 7, maxAttempts: rule.maxAttempts,
-      delaySeconds: rule.delaySeconds, requiresVerification: rule.requiresVerification,
-      allowsRiskyReplay: rule.allowsRiskyReplay, isActive: rule.isActive };
+    this.dialog.open(ConfirmDialogComponent, {
+      width: '430px', maxWidth: '95vw',
+      data: {
+        eyebrow: 'COMPORTAMENTO AUTOMATICO',
+        title: 'Duplicare questa regola?',
+        message: `Verrà creata una copia modificabile di “${rule.name}”. La regola originale resterà invariata.`,
+        confirmLabel: 'Duplica regola',
+        confirmIcon: 'ri-file-copy-line'
+      }
+    }).afterClosed().subscribe(confirmed => {
+      if (!confirmed) return;
+      this.selectedOccurrence = undefined; this.editingRuleId = undefined; this.creatingRule = true;
+      this.selectedProducts = rule.product ? [rule.product] : [...this.products];
+      this.editingOriginalProduct = undefined; this.message = ''; this.error = '';
+      this.showAdvanced = true; this.activeView = 'unclassified';
+      this.form = { name: `${rule.name} - copia`, product: rule.product || '*', function: rule.function || '*',
+        errorCode: rule.errorCode, errorPattern: rule.errorPattern, matchMode: rule.matchMode,
+        classification: rule.classification, recoveryAction: rule.recoveryAction,
+        restartFunction: rule.restartFunction, restartState: rule.restartState, finalState: 7, maxAttempts: rule.maxAttempts,
+        delaySeconds: rule.delaySeconds, requiresVerification: rule.requiresVerification,
+        allowsRiskyReplay: rule.allowsRiskyReplay, isActive: rule.isActive };
+      this.revealRuleEditor();
+    });
   }
   deleteRule(rule: PosteErrorRule): void {
-    if (!confirm(`Eliminare la regola “${rule.name}”? Non verrà più applicata ai nuovi errori.`)) return;
-    this.error = ''; this.message = '';
-    this.recovery.deleteRule(rule.id).subscribe({
-      next: () => {
-        if (this.editingRuleId === rule.id) this.reset();
-        this.message = 'Regola eliminata.';
-        this.load(true);
-      },
-      error: e => this.error = e?.error || 'Non è stato possibile eliminare la regola.'
+    this.dialog.open(ConfirmDialogComponent, {
+      width: '430px', maxWidth: '95vw',
+      data: {
+        eyebrow: 'COMPORTAMENTO AUTOMATICO',
+        title: 'Eliminare questa regola?',
+        message: `“${rule.name}” non verrà più applicata ai nuovi errori. Lo storico resterà disponibile.`,
+        confirmLabel: 'Elimina regola',
+        confirmIcon: 'ri-delete-bin-line'
+      }
+    }).afterClosed().subscribe(confirmed => {
+      if (!confirmed) return;
+      this.error = ''; this.message = '';
+      this.recovery.deleteRule(rule.id).subscribe({
+        next: () => {
+          if (this.editingRuleId === rule.id) this.reset();
+          this.message = 'Regola eliminata.';
+          this.load(true);
+        },
+        error: e => this.error = e?.error || 'Non è stato possibile eliminare la regola.'
+      });
     });
+  }
+  clearRuleFilters(): void {
+    this.ruleSearch = ''; this.ruleProductFilter = '*'; this.ruleFunctionFilter = '*';
   }
   toggleProduct(product: string): void {
     this.selectedProducts = this.selectedProducts.includes(product)
@@ -246,6 +292,9 @@ export class PosteErrorsComponent implements OnInit, OnDestroy {
   }
   statusLabel(value: string): string { return ({ unclassified: 'Da classificare', customer_error: 'Errore cliente', verification_required: 'Verifica obbligatoria', pending: 'In attesa', recovery_running: 'In recupero', recovered: 'Recuperato', final_error: 'Errore finale', manual_review: 'Controllo manuale', completed: 'Completato', cancelled: 'Annullato', failed: 'Fallito', dispatched: 'Inviato' } as Record<string,string>)[value] ?? value; }
   private afterSave(text: string): void { this.saving = false; this.message = text; this.reset(); this.load(true); }
+  private revealRuleEditor(): void {
+    setTimeout(() => this.ruleEditor?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
   private suggestedRestartState(product: string, fn: string): number {
     switch ((fn || '').toLocaleLowerCase()) {
       case 'invio': return 0;
