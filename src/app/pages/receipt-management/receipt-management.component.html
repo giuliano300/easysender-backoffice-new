@@ -1,0 +1,162 @@
+<section class="page-head-card report-hero">
+  <div>
+    <span class="page-eyebrow"><i class="ri-mail-check-line"></i> DOCUMENTI DI RITORNO</span>
+    <h1>Gestione RR e inesitate</h1>
+    <p>Controllo puntuale dei file elaborati dal sito nuovo e dal sistema storico.</p>
+  </div>
+  <button type="button" class="page-head-action" (click)="load()" [disabled]="loading"><i class="ri-refresh-line" [class.spin]="loading"></i> Aggiorna</button>
+</section>
+
+<section class="source-grid" *ngIf="data">
+  <article *ngFor="let item of data.sources" [class.offline]="!item.available">
+    <span class="source-icon"><i [class]="item.key === 'new' ? 'ri-cloud-line' : 'ri-archive-stack-line'"></i></span>
+    <div><small>{{ item.site }}</small><strong>{{ item.label }}</strong><p>{{ item.available ? (item.totalCount + ' file registrati') : (item.error || 'Non disponibile') }}</p></div>
+    <span class="source-state" [class.ok]="item.available">{{ item.available ? 'ONLINE' : 'DA CONFIGURARE' }}</span>
+  </article>
+</section>
+
+<section class="kpi-grid" *ngIf="data">
+  <button type="button" [class.active]="!status" (click)="status=''; applyFilters()"><small>Tutti</small><strong>{{ data.totals['all'] || 0 }}</strong></button>
+  <button type="button" class="success" [class.active]="status === 'imported'" (click)="status='imported'; applyFilters()"><small>Importati</small><strong>{{ data.totals['imported'] || 0 }}</strong></button>
+  <button type="button" class="purple" [class.active]="status === 'ambiguous'" (click)="status='ambiguous'; applyFilters()"><small>Ambigui</small><strong>{{ data.totals['ambiguous'] || 0 }}</strong></button>
+  <button type="button" class="danger" [class.active]="status === 'error'" (click)="status='error'; applyFilters()"><small>Errori</small><strong>{{ data.totals['error'] || 0 }}</strong></button>
+</section>
+
+<mat-card class="trinta-card to-do-list-card mb-10 bg-white border-none d-block filter filter-card filters">
+  <mat-card-content>
+    <details class="filter-disclosure">
+      <summary class="filters-head">
+        <span class="filters-head-icon"><i class="ri-filter-3-line"></i></span>
+        <div>
+          <small>FILTRI</small>
+          <h2>Filtra documenti di ritorno</h2>
+          <p>Ricerca per periodo, sito, stato, indice, file o ID associato.</p>
+        </div>
+        <i class="ri-arrow-down-s-line filters-toggle-icon"></i>
+      </summary>
+      <div class="filter-body">
+        <form (ngSubmit)="applyFilters()">
+          <div class="container">
+            <div class="row">
+              <div class="col-lg-3">
+                <div class="input-wrapper position-relative">
+                  <mat-form-field appearance="fill">
+                    <mat-label>Intervallo date</mat-label>
+                    <i-feather name="Calendar"></i-feather>
+                    <mat-date-range-input [rangePicker]="picker">
+                      <input matStartDate name="dateFrom" [(ngModel)]="dateFrom" placeholder="Inizio">
+                      <input matEndDate name="dateTo" [(ngModel)]="dateTo" placeholder="Fine">
+                    </mat-date-range-input>
+                    <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+                    <mat-date-range-picker #picker></mat-date-range-picker>
+                  </mat-form-field>
+                </div>
+              </div>
+              <div class="col-lg-3">
+                <div class="input-wrapper position-relative">
+                  <mat-form-field appearance="fill">
+                    <mat-label>Indice, file o ID associato</mat-label>
+                    <i-feather name="search"></i-feather>
+                    <input matInput name="search" [(ngModel)]="search" placeholder="Cerca nei documenti">
+                  </mat-form-field>
+                </div>
+              </div>
+              <div class="col-lg-2">
+                <div class="input-wrapper position-relative">
+                  <mat-form-field appearance="fill">
+                    <mat-label>Sito</mat-label>
+                    <i-feather name="globe"></i-feather>
+                    <mat-select name="source" [(ngModel)]="source" placeholder="Tutti i siti">
+                      <mat-option value="">Nuovo + vecchio</mat-option>
+                      <mat-option value="new">Nuovo sito</mat-option>
+                      <mat-option value="old">Vecchio sito</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                </div>
+              </div>
+              <div class="col-lg-2">
+                <div class="input-wrapper position-relative">
+                  <mat-form-field appearance="fill">
+                    <mat-label>Stato</mat-label>
+                    <i-feather name="settings"></i-feather>
+                    <mat-select name="status" [(ngModel)]="status" placeholder="Tutti gli stati">
+                      <mat-option value="">Tutti gli stati</mat-option>
+                      <mat-option value="imported">Importato</mat-option>
+                      <mat-option value="stored">Salvato</mat-option>
+                      <mat-option value="ignored">Non assegnato</mat-option>
+                      <mat-option value="ambiguous">Ambiguo</mat-option>
+                      <mat-option value="error">Errore</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                </div>
+              </div>
+              <div class="col-lg-1">
+                <button mat-button class="filter" type="submit">Filtra</button>
+              </div>
+              <div class="col-lg-1">
+                <button mat-button class="filterRemove" type="button" (click)="clearFilters()">Rimuovi</button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+    </details>
+  </mat-card-content>
+</mat-card>
+
+<p class="feedback success" *ngIf="message"><i class="ri-checkbox-circle-line"></i>{{ message }}</p>
+<p class="feedback error" *ngIf="error"><i class="ri-error-warning-line"></i>{{ error }}</p>
+
+<section class="rr-card table-card">
+  <header><div><h2>Registro file</h2><p *ngIf="data">{{ data.totalCount }} risultati · aggiornato {{ data.generatedAt | date:'dd/MM/yyyy HH:mm:ss' }}</p></div><span class="live"><i></i> aggiornamento automatico</span></header>
+  <div class="loading" *ngIf="loading && !data"><i class="ri-loader-4-line spin"></i> Caricamento documenti…</div>
+  <div class="table-scroll" *ngIf="data">
+    <table>
+      <thead><tr><th>Sito</th><th>File / indice [0]</th><th>Stato</th><th>Data file</th><th>Data importazione</th><th>Associazione</th><th>OCR</th><th>Verifica</th><th>Tentativi</th><th>Dettaglio</th><th>Azioni</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let item of data.data; trackBy: trackItem">
+          <td data-label="Sito"><span class="site" [class.old]="item.source === 'old'">{{ item.source === 'new' ? 'NUOVO' : 'VECCHIO' }}</span></td>
+          <td data-label="File / indice"><strong class="filename" [title]="item.remotePath">{{ item.fileName }}</strong><span class="code">{{ item.codeIndex0 || 'indice non leggibile' }} · {{ formatBytes(item.sizeBytes) }}</span></td>
+          <td data-label="Stato"><span class="status" [ngClass]="item.status">{{ statusLabel(item.status) }}</span></td>
+          <td data-label="Data file">{{ item.remoteModifiedAtUtc | date:'dd/MM/yyyy HH:mm' }}</td>
+          <td data-label="Data importazione"><strong *ngIf="item.importedAtUtc">{{ item.importedAtUtc | date:'dd/MM/yyyy HH:mm' }}</strong><span class="muted" *ngIf="!item.importedAtUtc">Non importato</span></td>
+          <td data-label="Associazione"><span *ngIf="item.matchedEntityId">{{ item.source === 'new' ? 'Recipient' : 'Names' }} #{{ item.matchedEntityId }}</span><span class="muted" *ngIf="!item.matchedEntityId">—</span></td>
+          <td data-label="OCR"><button type="button" class="ocr-state" [ngClass]="item.ocrStatus || 'none'" [disabled]="!item.ocrText && !item.ocrError" (click)="openOcr(item)" [matTooltip]="item.ocrText || item.ocrError ? 'Apri il testo riconosciuto dalla scansione' : 'Testo OCR non ancora disponibile'" matTooltipClass="mat-tooltip" matTooltipPosition="below">{{ ocrLabel(item.ocrStatus) }}</button><small *ngIf="item.ocrProcessedAtUtc">{{ item.ocrProcessedAtUtc | date:'dd/MM HH:mm' }}</small></td>
+          <td data-label="Verifica"><button type="button" class="review-state" [class.reviewed]="item.isReviewed" (click)="openReview(item)" [matTooltip]="item.isReviewed ? 'Apri o modifica i dati verificati' : 'Verifica e completa i dati della scansione'" matTooltipClass="mat-tooltip" matTooltipPosition="below"><i [class]="item.isReviewed ? 'ri-checkbox-circle-line' : 'ri-edit-line'"></i>{{ item.isReviewed ? 'Verificato' : 'Da verificare' }}</button><small *ngIf="item.reviewedBy">{{ item.reviewedBy }} · {{ item.reviewedAtUtc | date:'dd/MM HH:mm' }}</small></td>
+          <td data-label="Tentativi">{{ item.attempts }}<small>ultimo {{ item.lastCheckedAtUtc | date:'dd/MM HH:mm' }}</small></td>
+          <td data-label="Dettaglio"><span class="detail" [title]="item.message || ''">{{ item.message || '—' }}</span></td>
+          <td data-label="Azioni"><div class="actions"><button type="button" *ngIf="item.status !== 'imported'" (click)="retry(item)" [disabled]="actionKey === item.source + '-' + item.id" matTooltip="Riprova l’importazione del file" matTooltipClass="mat-tooltip" matTooltipPosition="below"><i class="ri-restart-line"></i></button><button type="button" *ngIf="item.status !== 'imported'" class="ignore" (click)="ignore(item)" [disabled]="actionKey === item.source + '-' + item.id" matTooltip="Ignora e sposta in non-assegnate dopo 7 giorni" matTooltipClass="mat-tooltip" matTooltipPosition="below"><i class="ri-inbox-unarchive-line"></i></button><button type="button" class="ocr" (click)="requestOcr(item)" [disabled]="!item.matchedEntityId || actionKey === item.source + '-' + item.id" [matTooltip]="item.matchedEntityId ? 'Rilancia la lettura OCR della scansione' : 'OCR disponibile dopo l’associazione del file'" matTooltipClass="mat-tooltip" matTooltipPosition="below"><i class="ri-scan-2-line"></i></button></div></td>
+        </tr>
+        <tr *ngIf="!data.data.length"><td colspan="11" class="empty">Nessun file corrisponde ai filtri scelti.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <nav class="pagination" *ngIf="data && data.totalCount > pageSize"><span>Pagina {{ pageIndex + 1 }} di {{ totalPages }}</span><div><button (click)="goToPage(pageIndex)" [disabled]="pageIndex === 0">‹</button><button *ngFor="let page of pageNumbers" (click)="goToPage(page)" [class.active]="page === pageIndex + 1">{{ page }}</button><button (click)="goToPage(pageIndex + 2)" [disabled]="pageIndex + 1 === totalPages">›</button></div></nav>
+</section>
+
+<div class="ocr-backdrop" *ngIf="selectedOcr" (click)="closeOcr()">
+  <section class="ocr-dialog" role="dialog" aria-modal="true" aria-labelledby="ocr-title" (click)="$event.stopPropagation()">
+    <header><div><span>LETTURA SCANSIONE</span><h2 id="ocr-title">{{ selectedOcr.fileName }}</h2><p>{{ selectedOcr.ocrMethod || 'OCR' }} · {{ selectedOcr.ocrProcessedAtUtc | date:'dd/MM/yyyy HH:mm:ss' }}</p></div><button type="button" (click)="closeOcr()" aria-label="Chiudi"><i class="ri-close-line"></i></button></header>
+    <pre *ngIf="selectedOcr.ocrText">{{ selectedOcr.ocrText }}</pre>
+    <p class="ocr-error" *ngIf="!selectedOcr.ocrText">{{ selectedOcr.ocrError || 'Nessun testo riconosciuto.' }}</p>
+    <footer><button type="button" class="secondary" (click)="closeOcr()">Chiudi</button><button type="button" class="primary" (click)="requestOcr(selectedOcr); closeOcr()"><i class="ri-scan-2-line"></i> Rilancia OCR</button></footer>
+  </section>
+</div>
+
+<div class="ocr-backdrop" *ngIf="selectedReview" (click)="closeReview()">
+  <section class="ocr-dialog review-dialog" role="dialog" aria-modal="true" aria-labelledby="review-title" (click)="$event.stopPropagation()">
+    <header><div><span>VERIFICA DATI</span><h2 id="review-title">{{ selectedReview.fileName }}</h2><p>Correggi o completa i dati letti dalla scansione.</p></div><button type="button" (click)="closeReview()" aria-label="Chiudi"><i class="ri-close-line"></i></button></header>
+    <div class="review-form">
+      <label><span>Mittente rilevato</span><input [(ngModel)]="reviewForm.ocrSender" maxlength="300"></label>
+      <label><span>Destinatario rilevato</span><input [(ngModel)]="reviewForm.ocrRecipient" maxlength="300"></label>
+      <label><span>Data documento</span><input type="date" [(ngModel)]="reviewForm.ocrDocumentDate"></label>
+      <label><span>Codice / tracking</span><input [(ngModel)]="reviewForm.ocrReferenceCode" maxlength="100"></label>
+      <label class="wide"><span>Motivo dell’inesito</span><input [(ngModel)]="reviewForm.ocrOutcomeReason" maxlength="500"></label>
+      <label><span>Confidenza OCR*</span><input type="number" min="0" max="100" step="0.01" [(ngModel)]="reviewForm.ocrConfidence"></label>
+      <label class="wide"><span>Note operatore</span><textarea [(ngModel)]="reviewForm.operatorNotes" maxlength="1000" rows="4"></textarea></label>
+      <label class="review-check"><input type="checkbox" [(ngModel)]="reviewForm.isReviewed"><span>Contrassegna come verificato</span></label>
+      <p class="confidence-note wide">* Stima da 0 a 100 della leggibilità OCR; non certifica l’abbinamento alla spedizione.</p>
+    </div>
+    <footer><button type="button" class="secondary" (click)="closeReview()">Annulla</button><button type="button" class="primary" (click)="saveReview()" [disabled]="actionKey === selectedReview.source + '-' + selectedReview.id"><i class="ri-save-line"></i> Salva verifica</button></footer>
+  </section>
+</div>

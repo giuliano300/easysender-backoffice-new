@@ -20,6 +20,7 @@ import { StatusCheckDailyComponent } from './pages/status-check-daily/status-che
 import { PosteConsoleComponent } from './pages/poste-console/poste-console.component';
 import { PosteErrorsComponent } from './pages/poste-errors/poste-errors.component';
 import { Star7UtilityComponent } from './pages/utility/star7-utility.component';
+import { ReceiptManagementComponent } from './pages/receipt-management/receipt-management.component';
 
 export const routes: Routes = [
     { path: '', redirectTo : '/dashboard', pathMatch: 'full' },
@@ -63,6 +64,11 @@ export const routes: Routes = [
     {
         path: 'aggiornamento-cap',
         component: CapUpdatesComponent,
+        canActivate: [AuthGuard]
+    },
+    {
+        path: 'rr-inesitate',
+        component: ReceiptManagementComponent,
         canActivate: [AuthGuard]
     },
     {

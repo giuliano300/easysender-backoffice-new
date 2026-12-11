@@ -97,7 +97,6 @@ export class SendsComponent {
   pageSize = 20;
   pageSizeOptions: number[] = [20, 50, 100, 200, 500];
   totalRecords: number = 0;
-  arScansCount: number | null = 0;
   operationIdFilter: number | null = null;
 
   actions = Object.values(MassiveActions)
@@ -425,7 +424,7 @@ export class SendsComponent {
     this.firstLoading = true;
     this.selection.clear();
     this.sendService.getSends(filter).subscribe({
-      next: (response: { data: Sends[]; totalCount: number; arScansCount: number }) => {
+      next: (response: { data: Sends[]; totalCount: number }) => {
 
           this.sends = response.data.map(c => ({
             ...c, 
@@ -440,7 +439,6 @@ export class SendsComponent {
         )
         this.dataSource.data = this.sends;
         this.totalRecords = response.totalCount;
-        this.arScansCount = response.arScansCount ?? 0;
         //console.log(response.totalCount);
         this.firstLoading = false;
       },
@@ -448,7 +446,6 @@ export class SendsComponent {
         if (error.status === 404) {
           this.sends = [];
           this.dataSource = new MatTableDataSource<Sends>(this.sends);
-          this.arScansCount = 0;
         }
         this.firstLoading = false;
       }
