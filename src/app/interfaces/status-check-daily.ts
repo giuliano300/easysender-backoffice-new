@@ -48,6 +48,10 @@ export interface StatusCheckRunShipment {
   recipientId: number;
   recipientName: string;
   code?: string | null;
+  requestId?: string | null;
+  currentState?: number | null;
+  valid?: boolean | null;
+  shipmentDate?: string | null;
   city?: string | null;
   province?: string | null;
   takenInChargeAt?: string | null;
@@ -58,10 +62,12 @@ export interface StatusCheckRunShipment {
   changed: boolean;
   finalState: boolean;
   recordedAt: string;
+  providerError?: string | null;
+  errorAttributable: boolean;
 }
 
 export interface StatusCheckRunDetails {
-  run: Pick<StatusCheckDailyRun, 'id' | 'product' | 'startedAt' | 'completedAt'>;
+  run: Pick<StatusCheckDailyRun, 'id' | 'product' | 'startedAt' | 'completedAt' | 'requestedCount' | 'outcome' | 'error'>;
   shipments: StatusCheckRunShipment[];
 }
 

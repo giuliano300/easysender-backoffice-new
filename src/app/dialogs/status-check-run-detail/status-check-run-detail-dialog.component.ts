@@ -2,7 +2,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { Component, Inject, OnInit } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
-import { StatusCheckDailyRun, StatusCheckRunDetails } from '../../interfaces/status-check-daily';
+import { StatusCheckDailyRun, StatusCheckRunDetails, StatusCheckRunShipment } from '../../interfaces/status-check-daily';
 import { StatusCheckDailyService } from '../../services/status-check-daily.service';
 
 @Component({
@@ -20,6 +20,8 @@ export class StatusCheckRunDetailDialogComponent implements OnInit {
   retryMessage = '';
   retryError = '';
   retrySucceeded = false;
+  retryingShipmentId?: number;
+  readonly retriedShipmentIds = new Set<number>();
 
   constructor(
     @Inject(MAT_DIALOG_DATA) public readonly run: StatusCheckDailyRun,
@@ -54,6 +56,47 @@ export class StatusCheckRunDetailDialogComponent implements OnInit {
 
   get canRetry(): boolean {
     return this.run.outcome === 'no_outcomes' || this.run.outcome === 'failed';
+  }
+
+  get hasAttributedProviderError(): boolean {
+    return this.details?.shipments.some(shipment => !!shipment.providerError) === true;
+  }
+
+  get hasUnattributedBatchError(): boolean {
+    return !!this.details?.run.error && this.details.run.requestedCount > 1 && !this.hasAttributedProviderError;
+  }
+
+  recommendation(shipment: StatusCheckRunShipment): string {
+    const error = (shipment.providerError || '').toLowerCase();
+    const unavailable = error.includes('c1009') || error.includes('1009') || error.includes('esiti di consegna non disponibili') || error.includes('nessun esito disponibile');
+    if (unavailable) {
+      return 'Non reinviare la spedizione e non modificarne lo stato. Il controllo sarà ripetuto automaticamente entro 60 minuti.';
+    }
+    if (shipment.providerError) {
+      return 'Riprova il controllo della singola spedizione. Se l’errore persiste, verifica Request ID, contratto e credenziali Poste prima di intervenire sullo stato.';
+    }
+    return shipment.finalState
+      ? 'Nessuna azione richiesta: la spedizione ha raggiunto un esito finale.'
+      : 'Nessuna azione immediata richiesta: la spedizione resta nel monitoraggio automatico.';
+  }
+
+  retryShipment(shipment: StatusCheckRunShipment): void {
+    if (!shipment.providerError || this.retryingShipmentId || this.retriedShipmentIds.has(shipment.recipientId)) return;
+    this.retryingShipmentId = shipment.recipientId;
+    this.retryMessage = '';
+    this.retryError = '';
+    this.api.retryShipment(this.run.id, shipment.recipientId).subscribe({
+      next: result => {
+        this.retryingShipmentId = undefined;
+        this.retriedShipmentIds.add(shipment.recipientId);
+        this.retrySucceeded = true;
+        this.retryMessage = result.message;
+      },
+      error: error => {
+        this.retryingShipmentId = undefined;
+        this.retryError = error?.error?.message || 'Non è stato possibile reinviare la singola spedizione.';
+      }
+    });
   }
 
   retry(): void {

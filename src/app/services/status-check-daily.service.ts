@@ -27,4 +27,7 @@ export class StatusCheckDailyService {
   retry(id: number): Observable<{ message: string; queuedRecipients: number; excludedRecipients: number; }> {
     return this.http.post<{ message: string; queuedRecipients: number; excludedRecipients: number; }>(`${this.apiUrl}/${id}/retry`, {});
   }
+  retryShipment(id: number, recipientId: number): Observable<{ message: string; recipientId: number; }> {
+    return this.http.post<{ message: string; recipientId: number; }>(`${this.apiUrl}/${id}/retry/${recipientId}`, {});
+  }
 }
