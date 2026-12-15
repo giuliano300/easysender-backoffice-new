@@ -66,6 +66,22 @@ export class SendsService {
     return this.http.post<void>(`${this.apiUrl}/Report/${recipientId}`, {});
   }
 
+  reassignState(ids: number[], targetState: number, message?: string): Observable<{
+    updatedCount: number;
+    targetState: number;
+    stateLabel: string;
+    message: string;
+    removedClaims: number;
+  }> {
+    return this.http.post<{
+      updatedCount: number;
+      targetState: number;
+      stateLabel: string;
+      message: string;
+      removedClaims: number;
+    }>(`${this.apiUrl}/ReassignState`, { ids, targetState, message });
+  }
+
   downloadArScan(recipientId: number): Observable<Blob> {
     return this.http.get(`${this.apiUrl}/GetArScan/${recipientId}`, {
       responseType: 'blob'

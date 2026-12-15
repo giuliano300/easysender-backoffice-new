@@ -46,10 +46,12 @@ export enum MassiveActions
     AssignCodeMOLCOL = 0,
     SaveAndSend = 1,
     MarkAsSent = 2,
+    ReassignState = 3,
 }
 
 export const MassiveActionsLabel: Record<MassiveActions, string> = {
     [MassiveActions.AssignCodeMOLCOL]: 'Assegna codice MOL/COL',
     [MassiveActions.SaveAndSend]: 'Salva e invia',
-    [MassiveActions.MarkAsSent]: 'Segna come inviato'
+    [MassiveActions.MarkAsSent]: 'Segna come inviato',
+    [MassiveActions.ReassignState]: 'Sposta in uno stato'
 };

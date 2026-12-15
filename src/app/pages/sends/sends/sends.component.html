@@ -162,6 +162,7 @@
         </summary>
         <div class="filter-body">
           <p *ngIf="bulkActionError" class="bulk-action-error" role="alert">{{ bulkActionError }}</p>
+          <p *ngIf="bulkActionMessage" class="bulk-action-success" role="status">{{ bulkActionMessage }}</p>
           <form [formGroup]="form">
             <div class="container">
                 <div class="row">
@@ -178,8 +179,31 @@
                             </mat-form-field>                        
                         </div>
                     </div>                    
+                    <div class="col-lg-3" *ngIf="form.value.massiveAction === massiveActions.ReassignState">
+                        <div class="input-wrapper position-relative">
+                            <mat-form-field appearance="fill">
+                                <mat-label>Stato di destinazione</mat-label>
+                                <i-feather name="settings"></i-feather>
+                                <mat-select formControlName="targetState">
+                                    <mat-option *ngFor="let state of reassignableStates" [value]="state.id">
+                                        {{ state.name }}
+                                    </mat-option>
+                                </mat-select>
+                            </mat-form-field>
+                        </div>
+                    </div>
+                    <div class="col-lg-4" *ngIf="form.value.massiveAction === massiveActions.ReassignState">
+                        <div class="input-wrapper position-relative">
+                            <mat-form-field appearance="fill">
+                                <mat-label>Messaggio opzionale</mat-label>
+                                <i-feather name="message-square"></i-feather>
+                                <textarea matInput formControlName="reassignmentMessage" rows="1"
+                                    placeholder="Se vuoto: Riassegnato allo stato X dal backoffice"></textarea>
+                            </mat-form-field>
+                        </div>
+                    </div>
                     <div class="col-lg-1">
-                         <button mat-button class="filter" type="submit" [disabled]="form.invalid" (click)="assign()">
+                         <button mat-button class="filter" type="submit" [disabled]="form.invalid || firstLoading" (click)="assign()">
                             Vai
                         </button>               
                     </div>

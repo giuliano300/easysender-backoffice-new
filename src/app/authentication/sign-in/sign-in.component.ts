@@ -61,7 +61,7 @@ export class SignInComponent {
                     this.router.navigate(['/dashboard']);
                 },
                 error: (error) => {
-                    if (error.status === 404) 
+                    if (error.status === 401 || error.status === 404)
                         this.isError = true;
 
                     this.sendLogin = false;

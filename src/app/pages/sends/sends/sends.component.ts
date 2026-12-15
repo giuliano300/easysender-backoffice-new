@@ -84,6 +84,8 @@ export const IT_DATE_FORMATS = {
 })
 export class SendsComponent {
 
+  readonly massiveActions = MassiveActions;
+
   displayedColumns: string[] = ['select', 'id', 'type', 'date', 'sender', 'recipient', 'currentState', 'code', 'arScan', 'message', 'ctrl', 'edit', 'report', 'delete', 'deleteOperation'];
 
   sends: Sends[] = [];
@@ -92,6 +94,7 @@ export class SendsComponent {
 
   firstLoading: boolean = false;
   bulkActionError = '';
+  bulkActionMessage = '';
 
   pageIndex = 0;
   pageSize = 20;
@@ -126,6 +129,14 @@ export class SendsComponent {
     {id: 7, name : "Errore confirm"},
     {id: 100, name : "Errore generico"},
     {id: 999, name : "Errore non gestito"}
+  ];
+
+  reassignableStates = [
+    { id: CurrentState.inAttesa, name: 'In attesa (cs 0)' },
+    { id: CurrentState.accettatoOnline, name: 'Accettato online (cs 9)' },
+    { id: CurrentState.documentoValidato, name: 'Doc validato / In conversione(MOL e COL) (cs 11)' },
+    { id: CurrentState.presaInCarico, name: 'Presa in carico (cs 1)' },
+    { id: CurrentState.inlavorazione, name: 'In lavorazione (cs 2)' }
   ];
 
   users: CompleteUser[] = [];
@@ -182,7 +193,9 @@ export class SendsComponent {
       waitingMinutes: [null],
       userId: [null],
       userSearch: [''],
-      massiveAction: [null]
+      massiveAction: [null],
+      targetState: [null],
+      reassignmentMessage: ['']
     });
   }
   
@@ -760,8 +773,39 @@ export class SendsComponent {
     const action = this.form.value.massiveAction;
     const selectedRows = this.selection.selected;
     this.bulkActionError = '';
+    this.bulkActionMessage = '';
     if(action === null || action === undefined)
       return;
+
+    if (selectedRows.length === 0) {
+      this.bulkActionError = 'Seleziona almeno una spedizione nella tabella.';
+      return;
+    }
+
+    if (action === MassiveActions.ReassignState) {
+      const targetState = this.form.value.targetState;
+      if (targetState === null || targetState === undefined) {
+        this.bulkActionError = 'Seleziona lo stato di destinazione.';
+        return;
+      }
+
+      const stateName = this.reassignableStates.find((state: any) => state.id === Number(targetState))?.name;
+      this.dialog.open(ConfirmDialogComponent, {
+        width: '500px',
+        maxWidth: '92vw',
+        panelClass: 'confirm-action-dialog',
+        data: {
+          eyebrow: 'RIASSEGNAZIONE SPEDIZIONI',
+          title: `Spostare ${selectedRows.length} spedizion${selectedRows.length === 1 ? 'e' : 'i'}?`,
+          message: `Lo stato diventerà “${stateName}”, Valid sarà impostato a 1 e verranno annullate le code e i PosteCallClaims di questo passo e di tutti quelli successivi.`,
+          confirmLabel: 'Sposta spedizioni',
+          confirmIcon: 'ri-arrow-left-right-line'
+        }
+      }).afterClosed().subscribe(confirmed => {
+        if (confirmed) this.executeStateReassignment(selectedRows, Number(targetState));
+      });
+      return;
+    }
 
     this.firstLoading = true;
 
@@ -810,6 +854,26 @@ export class SendsComponent {
       });
     }
     
+  }
+
+  private executeStateReassignment(selectedRows: any[], targetState: number): void {
+    this.firstLoading = true;
+    this.sendService.reassignState(
+      selectedRows.map(row => row.id),
+      targetState,
+      this.form.value.reassignmentMessage?.trim() || undefined
+    ).subscribe({
+      next: result => {
+        this.bulkActionMessage = `${result.updatedCount} spedizion${result.updatedCount === 1 ? 'e riassegnata' : 'i riassegnate'} allo stato ${result.stateLabel}.`;
+        this.form.patchValue({ targetState: null, reassignmentMessage: '' });
+        this.onSubmit();
+      },
+      error: error => {
+        this.bulkActionError = error?.error?.message || error?.error || 'Impossibile riassegnare le spedizioni selezionate.';
+        this.firstLoading = false;
+      },
+      complete: () => this.firstLoading = false
+    });
   }
 
   isAllSelected() {
