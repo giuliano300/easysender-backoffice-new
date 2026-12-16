@@ -483,9 +483,53 @@ button.filter {
     text-align: center!important;
 }
 
+.mobile-selection-toolbar {
+    display: none;
+}
+
 
 .table-responsive {
     overflow-x: hidden !important;
 }
 .bulk-action-error { margin: 0 0 10px; padding: 9px 12px; border: 1px solid #efc3c3; background: #fff7f7; color: #a52929; font-size: 12px; }
 .bulk-action-success { margin: 0 0 10px; padding: 9px 12px; border: 1px solid #b9ddc7; background: #f3fbf6; color: #217342; font-size: 12px; }
+
+@media only screen and (max-width: 767px) {
+    .mobile-selection-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+        padding: 10px 12px;
+        border: 1px solid var(--manager-border);
+        border-radius: 10px;
+        background: var(--manager-surface);
+        color: var(--manager-ink);
+
+        strong {
+            color: var(--manager-muted);
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+    }
+
+    :host ::ng-deep .to-do-list-table table.sends-selection-table .mat-column-select {
+        --mobile-label: 'Seleziona';
+        display: grid !important;
+        width: auto !important;
+        max-width: none !important;
+        text-align: right !important;
+    }
+
+    :host ::ng-deep .sends-selection-table .mat-column-select .mat-mdc-checkbox {
+        justify-self: end;
+    }
+
+    :host ::ng-deep .sends-selection-table .mat-mdc-row.row-selected {
+        border-color: var(--manager-accent-strong, #3d7180);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--manager-accent-strong, #3d7180) 16%, transparent),
+                    0 5px 15px rgba(18, 35, 57, .05);
+    }
+}

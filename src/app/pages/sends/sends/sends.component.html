@@ -221,7 +221,17 @@
     <mat-card-content>
         <div class="to-do-list-table">
             <div class="table-responsive">
-                <table mat-table [dataSource]="dataSource">
+                <div class="mobile-selection-toolbar" *ngIf="dataSource.data.length">
+                    <mat-checkbox
+                        (change)="$event ? masterToggle() : null"
+                        [checked]="isAllSelected()"
+                        [indeterminate]="selection.hasValue() && !isAllSelected()"
+                        [attr.aria-label]="isAllSelected() ? 'Deseleziona tutti gli invii visibili' : 'Seleziona tutti gli invii visibili'">
+                        {{ isAllSelected() ? 'Deseleziona tutti' : 'Seleziona tutti' }}
+                    </mat-checkbox>
+                    <strong>{{ selection.selected.length }} di {{ dataSource.data.length }} selezionati</strong>
+                </div>
+                <table mat-table [dataSource]="dataSource" class="sends-selection-table">
 
                     <ng-container matColumnDef="select">
                         <th mat-header-cell *matHeaderCellDef class="select-column">
@@ -509,6 +519,7 @@
                     <tr mat-row
                         *matRowDef="let row; columns: displayedColumns;"
                         [ngClass]="[getRowClass(row), 'send-row-clickable']"
+                        [class.row-selected]="selection.isSelected(row)"
                         (click)="openSendFromRow($event, row)"></tr>
                     <!-- Riga nessun dato -->
                     <tr class="mat-row" *matNoDataRow>
