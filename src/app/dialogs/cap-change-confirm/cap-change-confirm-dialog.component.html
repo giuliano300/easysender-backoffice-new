@@ -1,9 +1,9 @@
 <section class="cap-dialog">
   <button type="button" class="dialog-close" aria-label="Chiudi" (click)="close(false)"><i class="ri-close-line"></i></button>
   <span class="dialog-icon"><i class="ri-map-pin-line"></i></span>
-  <span class="dialog-eyebrow">CONTROLLO CAPPARIO</span>
+  <span class="dialog-eyebrow">BONIFICA CAP</span>
   <h1>Il CAP è stato modificato</h1>
-  <p class="dialog-intro">Hai cambiato il CAP del {{ data.label.toLowerCase() }}. Vuoi applicare la correzione anche al comune nel cappario generale?</p>
+  <p class="dialog-intro">Hai cambiato il CAP del {{ data.label.toLowerCase() }}. Vuoi applicare la stessa correzione anche ai prossimi inserimenti?</p>
 
   <div class="municipality-card">
     <span>COMUNE</span>
@@ -16,10 +16,10 @@
     </div>
   </div>
 
-  <p class="version-note"><i class="ri-history-line"></i> Se confermi, verrà creata una nuova versione. Quella precedente resterà disponibile per il rollback.</p>
+  <p class="version-note"><i class="ri-history-line"></i> La bonifica verrà salvata nel database senza modificare il file del cappario.</p>
 
   <mat-dialog-actions class="dialog-actions">
     <button type="button" class="shipment-only" (click)="close(false)">Solo questa spedizione</button>
-    <button type="button" class="update-cap" (click)="close(true)"><i class="ri-checkbox-circle-line"></i>Aggiorna il cappario</button>
+    <button type="button" class="update-cap" (click)="close(true)"><i class="ri-checkbox-circle-line"></i>Salva bonifica</button>
   </mat-dialog-actions>
 </section>

@@ -14,5 +14,6 @@ export class CapUpdatesService {
   evaluateOperatorChange(value: EvaluateOperatorCapChange): Observable<OperatorCapProposal> { return this.http.post<OperatorCapProposal>(`${this.url}/operator-proposals/evaluate`, value); }
   validateOperatorChange(value: EvaluateOperatorCapChange): Observable<OperatorCapValidation> { return this.http.post<OperatorCapValidation>(`${this.url}/operator-proposals/validate`, value); }
   confirmOperatorProposal(id: number, approved: boolean): Observable<void> { return this.http.post<void>(`${this.url}/operator-proposals/${id}/confirm`, { approved }); }
+  deleteOperatorCorrection(id: number): Observable<void> { return this.http.delete<void>(`${this.url}/operator-corrections/${id}`); }
   rollback(id: number): Observable<void> { return this.http.post<void>(`${this.url}/versions/${id}/rollback`, {}); }
 }
