@@ -1,0 +1,42 @@
+<div class="dialog-shell">
+  <header class="dialog-header">
+    <div class="dialog-title-group">
+      <span class="dialog-icon"><i class="ri-refresh-line"></i></span>
+      <div>
+        <span class="dialog-eyebrow">AGGIORNAMENTO STATI</span>
+        <h1>Risultati del controllo</h1>
+        <p>Le spedizioni sono state controllate una alla volta.</p>
+      </div>
+    </div>
+    <button type="button" class="dialog-close" aria-label="Chiudi" [disabled]="data.processing" (click)="close()"><i class="ri-close-line"></i></button>
+  </header>
+
+  <section class="summary">
+    <div><span>Elaborate</span><strong>{{ completedCount }} / {{ data.results.length }}</strong></div>
+    <div class="successful"><span>Aggiornate</span><strong>{{ successfulCount }}</strong></div>
+    <div class="failed"><span>Non aggiornate</span><strong>{{ failedCount }}</strong></div>
+  </section>
+
+  <mat-dialog-content class="dialog-content">
+    <div class="result-list">
+      <article *ngFor="let result of data.results" class="result-item" [class.processing]="result.status === 'processing'" [class.success]="result.status === 'success'" [class.error]="result.status === 'error'">
+        <div class="result-heading">
+          <div>
+            <strong>{{ formatMessage(result.recipient) }}</strong>
+            <span>ID {{ result.id }} · {{ result.product }}</span>
+          </div>
+          <span class="result-badge">
+            <i *ngIf="result.status === 'processing'" class="ri-loader-4-line spin"></i>
+            {{ result.status === 'pending' ? 'In attesa' : result.status === 'processing' ? 'In corso' : result.status === 'success' ? 'Completato' : 'Errore' }}
+          </span>
+        </div>
+        <p>{{ formatMessage(result.message) }}</p>
+      </article>
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions class="dialog-footer">
+    <span *ngIf="data.processing" class="processing-note">Aggiornamento in corso: attendi il completamento.</span>
+    <button mat-button type="button" class="close-button" [disabled]="data.processing" (click)="close()">Chiudi</button>
+  </mat-dialog-actions>
+</div>

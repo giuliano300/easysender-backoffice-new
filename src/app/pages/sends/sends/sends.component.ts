@@ -34,9 +34,10 @@ import { SendUpdateDialogComponent } from '../../../dialogs/send-update-dialog/s
 import { MatProgressBar } from "@angular/material/progress-bar";
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
 import { SelectionModel } from '@angular/cdk/collections';
-import { firstValueFrom, forkJoin, Observable, tap } from 'rxjs';
+import { catchError, concatMap, firstValueFrom, forkJoin, from, Observable, of, tap } from 'rxjs';
 import { StatusResponses } from '../../../interfaces/StatusResponses';
 import { CsvExportService } from '../../../services/csv-export.service';
+import { BulkStatusUpdateDialogData, BulkStatusUpdateResultDialogComponent } from '../../../dialogs/bulk-status-update-result/bulk-status-update-result-dialog.component';
 
 export const IT_DATE_FORMATS = {
   parse: {
@@ -241,7 +242,9 @@ export class SendsComponent {
 
     this.refreshSends();
     this.intervalId = setInterval(() => {
-      this.refreshSends();
+      if (!this.firstLoading && !this.selection.hasValue() && this.dialog.openDialogs.length === 0) {
+        this.refreshSends();
+      }
     }, 30000); 
 
     this.getUsers();
@@ -769,6 +772,19 @@ export class SendsComponent {
     return element.offsetWidth < element.scrollWidth;
   }
 
+  formatStatusMessage(message: string | null | undefined): string {
+    let formatted = message || '';
+    for (let index = 0; index < 3; index++) {
+      formatted = formatted
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;br\s*\/?&gt;/gi, ' ')
+        .replace(/&#0*60;br\s*\/?&#0*62;/gi, ' ')
+        .replace(/&#x0*3c;br\s*\/?&#x0*3e;/gi, ' ')
+        .replace(/<br\s*\/?>/gi, ' ');
+    }
+    return formatted.replace(/\s+/g, ' ').trim();
+  }
+
   assign(){
     const action = this.form.value.massiveAction;
     const selectedRows = this.selection.selected;
@@ -804,6 +820,11 @@ export class SendsComponent {
       }).afterClosed().subscribe(confirmed => {
         if (confirmed) this.executeStateReassignment(selectedRows, Number(targetState));
       });
+      return;
+    }
+
+    if (action === MassiveActions.UpdateStatus) {
+      this.executeSequentialStatusUpdate(selectedRows);
       return;
     }
 
@@ -854,6 +875,70 @@ export class SendsComponent {
       });
     }
     
+  }
+
+  private executeSequentialStatusUpdate(selectedRows: Sends[]): void {
+    this.firstLoading = true;
+
+    const dialogData: BulkStatusUpdateDialogData = {
+      processing: true,
+      results: selectedRows.map(send => ({
+        id: send.id,
+        product: send.type,
+        recipient: send.namesComplete || send.recipient || '—',
+        status: 'pending',
+        message: 'In attesa'
+      }))
+    };
+
+    const dialogRef = this.dialog.open(BulkStatusUpdateResultDialogComponent, {
+      data: dialogData,
+      width: '760px',
+      maxWidth: '94vw',
+      maxHeight: '90vh',
+      panelClass: 'bulk-status-result-dialog',
+      disableClose: true
+    });
+    dialogRef.afterClosed().subscribe(() => this.onSubmit());
+
+    from(selectedRows).pipe(
+      concatMap((send, index) => {
+        const result = dialogData.results[index];
+        result.status = 'processing';
+        result.message = 'Aggiornamento in corso…';
+
+        return this.recipientService.statusRetrive(send).pipe(
+          tap(response => {
+            result.status = response.state === 400 ? 'error' : 'success';
+            result.message = response.message || (result.status === 'success' ? 'Aggiornamento completato.' : 'Impossibile aggiornare lo stato.');
+          }),
+          catchError(error => {
+            result.status = 'error';
+            result.message = error?.error?.message || error?.message || 'Impossibile aggiornare lo stato.';
+            return of(null);
+          })
+        );
+      })
+    ).subscribe({
+      complete: () => {
+        dialogData.processing = false;
+        const successful = dialogData.results.filter(result => result.status === 'success').length;
+        const failed = dialogData.results.length - successful;
+
+        this.bulkActionMessage = successful
+          ? `${successful} spedizion${successful === 1 ? 'e aggiornata' : 'i aggiornate'}.`
+          : '';
+        this.bulkActionError = failed
+          ? `${failed} spedizion${failed === 1 ? 'e non aggiornata' : 'i non aggiornate'}. Consulta il dettaglio.`
+          : '';
+        this.firstLoading = false;
+      },
+      error: () => {
+        dialogData.processing = false;
+        this.firstLoading = false;
+        this.bulkActionError = 'Impossibile completare l’aggiornamento degli stati.';
+      }
+    });
   }
 
   private executeStateReassignment(selectedRows: any[], targetState: number): void {

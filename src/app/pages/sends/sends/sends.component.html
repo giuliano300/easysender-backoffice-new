@@ -400,12 +400,12 @@
                             <div class="position-relative">
                                 <h6 class="mt-0 mb-0 truncate cursor-pointer hover-underline"
                                     #el4
-                                    matTooltip="{{element.stato}}"
+                                    [matTooltip]="formatStatusMessage(element.stato)"
                                     matTooltipClass="mat-tooltip"
                                     matTooltipPosition="below"
                                     [matTooltipDisabled]="!isTruncated(el4)"
                                     (click)="$event.stopPropagation(); getStati(element)">
-                                    {{element.stato}}
+                                    {{ formatStatusMessage(element.stato) }}
                                 </h6>
                             </div>
                         </td>
