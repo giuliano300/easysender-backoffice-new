@@ -1,0 +1,28 @@
+.live-progress { grid-column: 1 / -1; width: 100%; height: 6px; accent-color: var(--manager-accent-strong); }
+.live-exclusions { color: var(--manager-muted); font-size: 12px; }
+.live-shipment-title { align-items: center; overflow-wrap: anywhere; }
+.live-shipment-data {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--manager-border);
+  overflow-wrap: anywhere;
+}
+.live-shipment-data dt { color: var(--manager-muted); font-size: 11px; }
+.live-shipment-data dd { margin: 2px 0 0; color: var(--manager-ink); font-size: 12px; font-weight: 600; }
+.shipment-statuses { align-items: start; overflow-wrap: anywhere; }
+.shipment-statuses .live-result-error { color: var(--color-danger, #a52929); }
+.live-footer { flex-wrap: wrap; }
+.live-navigation { display: flex; flex-wrap: wrap; gap: 6px; margin-right: auto; }
+.live-navigation .close-button { min-width: 0; }
+.live-stop { color: var(--color-danger, #a52929) !important; }
+.live-footer .close-button:disabled { opacity: .5; }
+.dialog-content .retry-spin { animation: live-check-spin .8s linear infinite; }
+@keyframes live-check-spin { to { transform: rotate(360deg); } }
+@media (max-width: 560px) {
+  .live-shipment-data { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .live-footer { padding-inline: 14px !important; }
+  .live-navigation { width: 100%; }
+}

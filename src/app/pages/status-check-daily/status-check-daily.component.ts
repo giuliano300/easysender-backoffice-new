@@ -1,13 +1,15 @@
 import { CommonModule, DatePipe } from '@angular/common';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnDestroy, OnInit, TemplateRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTableModule } from '@angular/material/table';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
+import { firstValueFrom, Subscription } from 'rxjs';
 import { StatusCheckDaily, StatusCheckDailyRun, StatusCheckRunFilter, StatusRecognitionIssues } from '../../interfaces/status-check-daily';
 import { AgolCommunication, StatusCheckDailyService } from '../../services/status-check-daily.service';
 import { StatusCheckRunDetailDialogComponent } from '../../dialogs/status-check-run-detail/status-check-run-detail-dialog.component';
@@ -16,11 +18,27 @@ import { HistoricRecipientStatusDialogComponent } from '../../dialogs/historic-r
 import { GetDettaglioDestinatario } from '../../interfaces/GetDettaglioDestinatario';
 import { SendsService } from '../../services/sends.service';
 import { SendDialogComponent } from '../../dialogs/send-dialog/send-dialog.component';
+import { StaleLiveCheckDialogComponent, LiveCheckProgress, LiveCheckResult } from '../../dialogs/stale-live-check/stale-live-check-dialog.component';
+
+interface StaleSection {
+  title: string;
+  description: string;
+  manualOnly: boolean;
+  open: boolean;
+  pageIndex: number;
+  loading: boolean;
+  exporting: boolean;
+  data?: StatusRecognitionIssues;
+  request?: Subscription;
+  actionMessage?: string;
+  actionError?: string;
+  loadError?: string;
+}
 
 @Component({
   standalone: true,
   selector: 'app-status-check-daily',
-  imports: [CommonModule, FormsModule, MatCardModule, MatButtonModule, MatTableModule, MatPaginatorModule, MatDialogModule, MatTooltipModule, DatePipe, RouterLink],
+  imports: [CommonModule, FormsModule, MatCardModule, MatButtonModule, MatTableModule, MatPaginatorModule, MatDialogModule, MatTooltipModule, DatePipe, RouterLink, StaleLiveCheckDialogComponent],
   templateUrl: './status-check-daily.component.html',
   styleUrl: './status-check-daily.component.scss'
 })
@@ -48,7 +66,6 @@ export class StatusCheckDailyComponent implements OnInit, OnDestroy {
   depositedActionError = '';
   depositedUpdatingId?: number;
   data?: StatusCheckDaily;
-  staleData?: StatusRecognitionIssues;
   loading = true;
   error = '';
   selectedDate = this.toInputDate(new Date());
@@ -56,14 +73,18 @@ export class StatusCheckDailyComponent implements OnInit, OnDestroy {
   pageSize = 20;
   runFilter?: StatusCheckRunFilter;
   batchPanelOpen = true;
-  stalePanelOpen = true;
-  stalePageIndex = 0;
-  stalePageSize = 20;
-  staleLoading = false;
-  staleExporting = false;
+  readonly staleSections: StaleSection[] = [
+    { title: 'Spedizioni oltre soglia', description: 'Soglia di 14 giorni per ROL, MOL e AGOL, 21 giorni per LOL, TOL, COL1 e COL4.', manualOnly: false, open: true, pageIndex: 0, loading: false, exporting: false },
+    { title: 'Stati non aggiornati', description: 'Spedizioni ferme da almeno 45 giorni. Aggiornamento manuale singolo o massivo.', manualOnly: true, open: true, pageIndex: 0, loading: false, exporting: false }
+  ];
+  readonly stalePageSize = 20;
   retryingShipmentId?: number;
-  staleActionMessage = '';
-  staleActionError = '';
+  liveCheck?: LiveCheckProgress;
+  liveCheckRunning = false;
+  liveCheckStopRequested = false;
+  liveCheckError = '';
+  private destroyed = false;
+  private liveCheckDialog?: MatDialogRef<unknown>;
   private refreshTimer?: ReturnType<typeof setInterval>;
 
   constructor(
@@ -78,6 +99,9 @@ export class StatusCheckDailyComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    this.liveCheckDialog?.close();
+    this.staleSections.forEach(section => section.request?.unsubscribe());
     if (this.refreshTimer) clearInterval(this.refreshTimer);
   }
 
@@ -87,7 +111,7 @@ export class StatusCheckDailyComponent implements OnInit, OnDestroy {
       this.error = '';
     }
     this.api.get(this.selectedDate, this.pageIndex, this.pageSize, this.runFilter).subscribe({
-      next: value => { if (this.staleData) value.staleShipmentsCount = this.staleData.totalCount; this.data = value; this.loading = false; },
+      next: value => { if (this.staleSections[0].data) value.staleShipmentsCount = this.staleSections[0].data.totalCount; this.data = value; this.loading = false; },
       error: () => {
         this.loading = false;
         if (!silent) this.error = 'Impossibile leggere il riepilogo. Verificare che lo script SQL e le automazioni aggiornate siano pubblicati.';
@@ -201,74 +225,156 @@ export class StatusCheckDailyComponent implements OnInit, OnDestroy {
     this.load(true);
   }
 
-  onStalePageChange(event: PageEvent): void {
-    this.stalePageIndex = event.pageIndex;
-    this.stalePageSize = event.pageSize;
-    this.loadStale();
+  staleTotalPages(section: StaleSection): number {
+    return Math.max(1, Math.ceil((section.data?.totalCount ?? 0) / this.stalePageSize));
   }
 
-  get staleTotalPages(): number {
-    if (!this.staleData) return 1;
-    return Math.max(1, Math.ceil(this.staleData.totalCount / this.staleData.pageSize));
-  }
-
-  get stalePageNumbers(): number[] {
-    const current = (this.staleData?.pageIndex ?? 0) + 1;
-    const first = Math.max(1, Math.min(current - 2, this.staleTotalPages - 4));
-    const last = Math.min(this.staleTotalPages, first + 4);
+  stalePageNumbers(section: StaleSection): number[] {
+    const current = section.pageIndex + 1;
+    const total = this.staleTotalPages(section);
+    const first = Math.max(1, Math.min(current - 2, total - 4));
+    const last = Math.min(total, first + 4);
     return Array.from({ length: last - first + 1 }, (_, index) => first + index);
   }
 
-  goToStalePage(page: number): void {
-    const target = Math.min(Math.max(1, page), this.staleTotalPages) - 1;
-    if (target === this.stalePageIndex || this.staleLoading) return;
-    this.stalePageIndex = target;
-    this.loadStale();
+  goToStalePage(section: StaleSection, page: number): void {
+    const target = Math.min(Math.max(1, page), this.staleTotalPages(section)) - 1;
+    if (target === section.pageIndex || section.loading) return;
+    section.pageIndex = target;
+    this.loadStale(section);
   }
 
-  loadStale(): void {
-    this.staleLoading = true;
-    this.api.getStale(this.stalePageIndex, this.stalePageSize).subscribe({
-      next: value => { this.staleData = value; if (this.data) this.data.staleShipmentsCount = value.totalCount; this.staleLoading = false; },
-      error: () => { this.staleLoading = false; }
+  loadStale(section?: StaleSection): void {
+    if (!section) {
+      this.staleSections.forEach(item => this.loadStale(item));
+      return;
+    }
+    section.request?.unsubscribe();
+    section.loading = true;
+    section.loadError = '';
+    section.request = this.api.getStale(section.pageIndex, this.stalePageSize, section.manualOnly).subscribe({
+      next: value => {
+        section.loading = false;
+        const lastPage = Math.max(0, Math.ceil(value.totalCount / value.pageSize) - 1);
+        if (value.pageIndex > lastPage) {
+          section.pageIndex = lastPage;
+          this.loadStale(section);
+          return;
+        }
+        section.data = value;
+        if (this.data && !section.manualOnly) this.data.staleShipmentsCount = value.totalCount;
+      },
+      error: () => {
+        section.loading = false;
+        section.loadError = 'Impossibile caricare le spedizioni.';
+      }
     });
   }
 
-  exportStale(): void {
-    if (this.staleExporting) return;
-    this.staleExporting = true;
-    this.api.exportStale().subscribe({
+  exportStale(section: StaleSection): void {
+    if (section.exporting) return;
+    section.exporting = true;
+    this.api.exportStale(section.manualOnly).subscribe({
       next: file => {
         const url = URL.createObjectURL(file);
         const anchor = document.createElement('a');
         anchor.href = url;
-        anchor.download = 'spedizioni-da-inviare-a-poste.csv';
+        anchor.download = section.manualOnly ? 'spedizioni-stati-non-aggiornati.csv' : 'spedizioni-da-inviare-a-poste.csv';
         anchor.click();
         URL.revokeObjectURL(url);
-        this.staleExporting = false;
+        section.exporting = false;
       },
-      error: () => { this.staleExporting = false; }
+      error: () => { section.exporting = false; }
     });
   }
 
-  retryShipment(shipment: { id: number; product: string; canRetry: boolean }): void {
-    if (!shipment.canRetry || this.retryingShipmentId) return;
+  async checkAllStaleShipments(progressDialog: TemplateRef<unknown>, section: StaleSection): Promise<void> {
+    if (this.liveCheckRunning || this.retryingShipmentId) return;
+
+    this.liveCheckError = '';
+    this.liveCheck = undefined;
+    this.liveCheckRunning = true;
+    this.liveCheckStopRequested = false;
+    const dialogRef = this.dialog.open(progressDialog, {
+      width: '670px',
+      maxWidth: 'calc(100vw - 28px)',
+      panelClass: 'status-run-detail-dialog',
+      ariaLabel: 'Aggiornamento spedizioni oltre soglia',
+      disableClose: true
+    });
+    this.liveCheckDialog = dialogRef;
+    dialogRef.afterClosed().subscribe(() => {
+      if (this.liveCheckDialog === dialogRef) this.liveCheckDialog = undefined;
+      if (this.liveCheckRunning) this.liveCheckStopRequested = true;
+    });
+    try {
+      const { targets, unsupported, outsideWindow } = await firstValueFrom(this.api.getStaleLiveCheckTargets(section.manualOnly));
+      if (this.destroyed) return;
+
+      const progress: LiveCheckProgress = {
+        total: targets.length,
+        unsupported,
+        outsideWindow,
+        failed: 0,
+        results: []
+      };
+      this.liveCheck = progress;
+
+      for (const target of targets) {
+        if (this.destroyed || this.liveCheckStopRequested) break;
+        progress.current = target;
+        let result: LiveCheckResult;
+        try {
+          const response = await firstValueFrom(
+            this.recipientService.statusRetrive({ id: target.id, type: target.product })
+          );
+          const failed = response.state >= 400;
+          result = {
+            shipment: target,
+            message: response.message?.trim() || (failed ? 'Richiesta rifiutata.' : 'Nessun esito restituito da Poste.'),
+            failed
+          };
+        } catch (error) {
+          const message = error instanceof HttpErrorResponse ? error.error?.message : undefined;
+          result = {
+            shipment: target,
+            message: typeof message === 'string' && message.trim() ? message : 'Impossibile recuperare lo stato da Poste.',
+            failed: true
+          };
+        }
+        result.checkedAt = new Date();
+        progress.results.push(result);
+        if (result.failed) progress.failed++;
+        if (progress.results.length % 10 === 0 && !this.destroyed) this.loadStale();
+      }
+      progress.current = undefined;
+    } catch {
+      this.liveCheckError = 'Impossibile caricare le spedizioni da aggiornare.';
+    } finally {
+      this.liveCheckRunning = false;
+      dialogRef.disableClose = false;
+      if (!this.destroyed) this.loadStale();
+    }
+  }
+
+  retryShipment(shipment: { id: number; product: string; canRetry: boolean }, section: StaleSection): void {
+    if (!shipment.canRetry || this.retryingShipmentId || this.liveCheckRunning) return;
     this.retryingShipmentId = shipment.id;
-    this.staleActionMessage = '';
-    this.staleActionError = '';
-    this.recipientService.retryStatusByProduct(shipment.id, shipment.product).subscribe({
+    section.actionMessage = '';
+    section.actionError = '';
+    this.recipientService.statusRetrive({ id: shipment.id, type: shipment.product }).subscribe({
       next: response => {
         this.retryingShipmentId = undefined;
         if (response.state >= 400) {
-          this.staleActionError = typeof response.message === 'string' ? response.message : 'Poste non ha accettato la richiesta di aggiornamento.';
+          section.actionError = typeof response.message === 'string' ? response.message : 'Poste non ha accettato la richiesta di aggiornamento.';
           return;
         }
-        this.staleActionMessage = 'Richiesta di aggiornamento inviata a Poste.';
+        section.actionMessage = response.message || 'Nessun esito restituito da Poste.';
         this.loadStale();
       },
       error: error => {
         this.retryingShipmentId = undefined;
-        this.staleActionError = error?.error?.message || 'Impossibile contattare Poste per aggiornare lo stato.';
+        section.actionError = error?.error?.message || 'Impossibile contattare Poste per aggiornare lo stato.';
       }
     });
   }

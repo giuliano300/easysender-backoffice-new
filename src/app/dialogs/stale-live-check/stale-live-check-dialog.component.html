@@ -1,0 +1,94 @@
+<div class="dialog-shell">
+  <header class="dialog-header">
+    <div class="dialog-title-group">
+      <span class="dialog-icon"><i class="ri-pulse-line" aria-hidden="true"></i></span>
+      <div>
+        <h1>Aggiornamento stati Poste</h1>
+        <p>Spedizioni oltre soglia</p>
+      </div>
+    </div>
+    <button *ngIf="!running" type="button" class="dialog-close" aria-label="Chiudi" mat-dialog-close>
+      <i class="ri-close-line" aria-hidden="true"></i>
+    </button>
+  </header>
+
+  <section *ngIf="progress as check" class="batch-overview">
+    <div class="overview-main">
+      <span>Elaborate</span><strong role="status">{{ resultCount }} di {{ check.total }}</strong>
+    </div>
+    <div><span>Errori</span><strong>{{ check.failed }}</strong></div>
+    <div><span>Verifica</span><strong>{{ stopping && running ? 'Interruzione in corso' : running ? 'In corso' : resultCount < check.total ? 'Interrotta' : 'Conclusa' }}</strong></div>
+    <progress *ngIf="check.total" class="live-progress" [value]="resultCount" [max]="check.total" aria-label="Avanzamento verifica"></progress>
+  </section>
+
+  <mat-dialog-content class="dialog-content">
+    <div *ngIf="running && !progress" class="shipments-state" role="status">Caricamento delle spedizioni…</div>
+    <div *ngIf="error" class="shipments-state error-state" role="alert">{{ error }}</div>
+    <ng-container *ngIf="progress as check">
+      <div *ngIf="!check.total" class="shipments-state">Nessuna spedizione idonea all’aggiornamento.</div>
+      <p *ngIf="check.unsupported || check.outsideWindow" class="live-exclusions">
+        Escluse {{ check.unsupported }} TOL e {{ check.outsideWindow }} fuori dalla finestra di verifica (3–90 giorni).
+      </p>
+      <section *ngIf="check.current as current" class="detail-section">
+        <div class="section-title"><i class="ri-loader-4-line retry-spin" aria-hidden="true"></i><h2>Spedizione in verifica</h2></div>
+        <article class="shipment-item">
+          <ng-container *ngTemplateOutlet="shipmentDetails; context: { $implicit: current }"></ng-container>
+        </article>
+      </section>
+      <section *ngIf="resultCount" class="detail-section">
+        <div class="section-title"><i class="ri-mail-check-line" aria-hidden="true"></i><h2>Esiti delle spedizioni</h2></div>
+        <div class="shipment-list">
+          @for (result of visibleResults; track result.shipment.id) {
+            <article class="shipment-item" [class.has-provider-error]="result.failed">
+              <ng-container *ngTemplateOutlet="shipmentDetails; context: { $implicit: result.shipment }"></ng-container>
+              <div class="shipment-statuses">
+                <div>
+                  <span>Stato prima della verifica</span>
+                  <strong>{{ result.shipment.previousStatus || 'Non disponibile' }}</strong>
+                  <p *ngIf="result.shipment.previousStatusCode">Codice esito {{ result.shipment.previousStatusCode }}</p>
+                </div>
+                <i class="ri-arrow-right-line" aria-hidden="true"></i>
+                <div>
+                  <span>{{ result.failed ? 'Errore della verifica' : 'Risposta di Poste' }}</span>
+                  <strong [class.live-result-error]="result.failed">{{ result.message }}</strong>
+                  <p>{{ result.checkedAt | date:'dd/MM/yyyy, HH:mm:ss' }}</p>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      </section>
+    </ng-container>
+  </mat-dialog-content>
+
+  <mat-dialog-actions class="dialog-footer live-footer">
+    <div *ngIf="resultCount > pageSize" class="live-navigation" role="group" aria-label="Pagine degli esiti">
+      <button mat-button class="close-button" type="button" [disabled]="!page" (click)="page = page - 1">
+        <i class="ri-arrow-left-s-line" aria-hidden="true"></i> Più recenti
+      </button>
+      <button mat-button class="close-button" type="button" [disabled]="(page + 1) * pageSize >= resultCount" (click)="page = page + 1">
+        Precedenti <i class="ri-arrow-right-s-line" aria-hidden="true"></i>
+      </button>
+    </div>
+    <button *ngIf="running" mat-button type="button" class="close-button live-stop" [disabled]="stopping" (click)="stop.emit()">
+      <i class="ri-stop-circle-line" aria-hidden="true"></i> {{ stopping ? 'Interruzione…' : 'Interrompi verifica' }}
+    </button>
+    <button *ngIf="!running" mat-button type="button" class="close-button" mat-dialog-close>Chiudi</button>
+  </mat-dialog-actions>
+</div>
+
+<ng-template #shipmentDetails let-shipment>
+  <div class="shipment-title live-shipment-title">
+    <strong>{{ shipment.recipientName || ('Spedizione #' + shipment.id) }}</strong>
+    <span class="shipment-badge no-change">{{ shipment.product }}</span>
+  </div>
+  <dl class="live-shipment-data">
+    <div><dt>Codice spedizione</dt><dd>{{ shipment.code || '—' }}</dd></div>
+    <div><dt>Data e ora spedizione</dt><dd>{{ (shipment.shipmentDate | date:'dd/MM/yyyy, HH:mm:ss') || '—' }}</dd></div>
+    <div><dt>Ultimo aggiornamento noto</dt><dd>{{ (shipment.lastStatusAt | date:'dd/MM/yyyy, HH:mm:ss') || '—' }}</dd></div>
+    <div><dt>ID interno</dt><dd>{{ shipment.id }}</dd></div>
+    <div *ngIf="shipment.requestId"><dt>Request ID</dt><dd>{{ shipment.requestId }}</dd></div>
+    <div *ngIf="shipment.city"><dt>Località</dt><dd>{{ shipment.city }}<ng-container *ngIf="shipment.province"> ({{ shipment.province }})</ng-container></dd></div>
+    <div *ngIf="shipment.maximumDays"><dt>Ferma da / soglia</dt><dd>{{ shipment.elapsedDays }} / {{ shipment.maximumDays }} giorni</dd></div>
+  </dl>
+</ng-template>

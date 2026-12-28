@@ -26,23 +26,8 @@ export class RecipientService {
     return this.http.post<boolean>(this.apiUrl + '/UpdateAndResend', s);
   }
 
-  statusRetrive(s: Sends): Observable<StatusResponses>{
-    console.log(s);
-    switch(s.type.toUpperCase()){
-      case "LOL":
-        return this.http.get<StatusResponses>(this.apiUrlStatus + "/LOL/" + s.id);
-      case "ROL":
-        return this.http.get<StatusResponses>(this.apiUrlStatus + "/ROL/" + s.id);
-      case "COL4":
-      case "COL1":
-        return this.http.get<StatusResponses>(this.apiUrlStatus + "/COL/" + s.id);
-      case "MOL":
-        return this.http.get<StatusResponses>(this.apiUrlStatus + "/MOL/" + s.id);
-      case "AGOL":
-        return this.http.get<StatusResponses>(this.apiUrlStatus + "/AGOL/" + s.id);
-      default:
-        return of({ state: 400, message: "Errore generico" } as StatusResponses);
-    }
+  statusRetrive(send: Pick<Sends, 'id' | 'type'>): Observable<StatusResponses> {
+    return this.retryStatusByProduct(send.id, send.type);
   }
 
   retryStatusByProduct(id: number, product: string): Observable<StatusResponses> {
